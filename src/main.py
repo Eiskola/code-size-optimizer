@@ -305,7 +305,7 @@ class CodeSizeOptimizer:
         Args:
             source_file: 源文件路径
             pass_pipeline: Pass流水线配置
-            optimization_level: 基础优化级别
+            optimization_level: 基础优化级别（用于优化版本）
             run_benchmark: 是否运行性能测试
             input_data: 性能测试输入数据
 
@@ -322,12 +322,12 @@ class CodeSizeOptimizer:
         features = self.extract_features(source_file)
         feature_dict = features.to_dict()
 
-        # 编译基准版本（-O3用于性能基准，-Oz用于体积基准）
+        # 编译基准版本（使用-Oz作为基准）
         self.logger.info("编译基准版本...")
 
         baseline_result = self.compiler.compile(
             source_file,
-            optimization_level,
+            optimization_level,  # 使用配置的优化级别（默认-Oz）
             os.path.join(self.results_dir, f"{program_name}_baseline")
         )
 
@@ -372,14 +372,6 @@ class CodeSizeOptimizer:
             optimized_time = perf_result.execution_time
 
         # 评估优化效果
-        baseline_metrics = EvaluationMetrics(
-            original_size=baseline_result.file_size,
-            optimized_size=baseline_result.file_size,
-            original_execution_time=baseline_time,
-            optimized_execution_time=baseline_time,
-            text_section_reduction=baseline_result.text_section_size
-        )
-
         optimized_metrics = self.evaluator.evaluate(
             baseline_size=baseline_result.file_size,
             optimized_size=optimized_result.file_size,
@@ -389,6 +381,14 @@ class CodeSizeOptimizer:
             optimized_text_size=optimized_result.text_section_size,
             optimization_config=pass_string,
             compilation_time=optimized_result.compilation_time
+        )
+
+        # 创建基准指标（用于记录）
+        baseline_metrics = EvaluationMetrics(
+            original_size=baseline_result.file_size,
+            optimized_size=baseline_result.file_size,
+            original_execution_time=baseline_time,
+            optimized_execution_time=baseline_time
         )
 
         # 创建实验结果

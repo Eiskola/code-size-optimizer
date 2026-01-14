@@ -148,3 +148,6 @@ test_report.html
 # Temporary files
 tmp/
 temp/
+
+# SPEC2006
+SPEC2006/
