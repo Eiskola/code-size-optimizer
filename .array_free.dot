@@ -1,0 +1,5 @@
+digraph "CFG for 'array_free' function" {
+	label="CFG for 'array_free' function";
+
+	Node0x5ac5ec580c90 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{entry:\l  %0 = load ptr, ptr %arr, align 8, !tbaa !5\l  tail call void @free(ptr noundef %0) #11\l  tail call void @llvm.memset.p0.i64(ptr noundef nonnull align 8\l... dereferenceable(16) %arr, i8 0, i64 16, i1 false)\l  ret void\l}"];
+}

@@ -279,6 +279,7 @@ class CompilerExecutor:
         pass_pipeline: str,
         output_file: Optional[str] = None,
         base_optimization: str = "-Oz",
+        frontend_optimization: str = "-Oz",
         timeout: int = 300
     ) -> CompilationResult:
         """
@@ -293,7 +294,8 @@ class CompilerExecutor:
             source_file: 源文件路径
             pass_pipeline: Pass流水线字符串（如"-dce -mergefunc"）
             output_file: 输出文件路径
-            base_optimization: 基础优化级别（仅用于最终链接阶段）
+            base_optimization: 基础优化级别（用于最终链接阶段）
+            frontend_optimization: 前端优化级别（用于生成IR）
             timeout: 超时时间
 
         Returns:
@@ -313,13 +315,14 @@ class CompilerExecutor:
         # 创建临时文件
         temp_dir = tempfile.mkdtemp()
         try:
-            # 第一阶段：生成LLVM IR（使用-O0保留完整未优化的IR）
+            # 第一阶段：生成LLVM IR
+            # 前端优化级别可调，用于生成不同优化程度的IR
             ir_file = os.path.join(temp_dir, "input.bc")
             cmd_compile = [
                 self.clang_path,
                 "-emit-llvm",
                 "-c",
-                "-O0",  # 关键：使用-O0生成未优化的IR，让自定义Pass有优化空间
+                frontend_optimization,
                 "-o", ir_file,
                 source_file
             ]

@@ -1,0 +1,10 @@
+digraph "CFG for 'array_average' function" {
+	label="CFG for 'array_average' function";
+
+	Node0x5ac5ec581dd0 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{entry:\l  %size = getelementptr inbounds %struct.Array, ptr %arr, i64 0, i32 1\l  %0 = load i32, ptr %size, align 8, !tbaa !5\l  %cmp = icmp eq i32 %0, 0\l  br i1 %cmp, label %return, label %if.end\l|{<s0>T|<s1>F}}"];
+	Node0x5ac5ec581dd0:s0 -> Node0x5ac5ec583540;
+	Node0x5ac5ec581dd0:s1 -> Node0x5ac5ec582910;
+	Node0x5ac5ec582910 [shape=record,color="#b70d28ff", style=filled, fillcolor="#e8765c70",label="{if.end:                                           \l  %call = tail call i32 @array_sum(ptr noundef nonnull %arr) #11\l  %conv = sitofp i32 %call to double\l  %conv2 = sitofp i32 %0 to double\l  %div = fdiv double %conv, %conv2\l  br label %return\l}"];
+	Node0x5ac5ec582910 -> Node0x5ac5ec583540;
+	Node0x5ac5ec583540 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{return:                                           \l  %retval.0 = phi double [ %div, %if.end ], [ 0.000000e+00, %entry ]\l  ret double %retval.0\l}"];
+}

@@ -43,7 +43,7 @@ from .feature_extractor import FeatureExtractor, ProgramFeatures
 from .llvm_pass_manager import LLVMPassManager, PassPipeline
 from .compiler_executor import CompilerExecutor, CompilationResult, PerformanceResult
 from .result_evaluator import ResultEvaluator, EvaluationMetrics, ExperimentResult
-from .optimizer_search import OptimizationSearcher, SearchResult, SearchSpace
+from .optimizer_search import DynamicPassSearcher, SearchResult
 
 
 @dataclass
@@ -190,9 +190,9 @@ class CodeSizeOptimizer:
         eval_config = self.config.get("performance_constraints", {})
         self.evaluator = ResultEvaluator(eval_config)
 
-        # 优化搜索器
+        # 动态Pass搜索器（传入 pass_discovery）
         search_config = self.config.get("search", {})
-        self.searcher = OptimizationSearcher(search_config)
+        self.searcher = DynamicPassSearcher(search_config, self.pass_manager, self.pass_manager.pass_discovery)
 
     def _setup_directories(self):
         """设置工作目录"""

@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-搜索优化示例
-Search Optimization Example
+动态 Pass 搜索示例
+Dynamic Pass Search Example
 
-演示如何使用搜索算法自动寻找最优的代码优化配置。
+演示如何使用人工智能算法自动从所有可用 Pass 中搜索最优组合。
 """
 
 import os
@@ -13,23 +13,22 @@ import json
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from src import CodeSizeOptimizer
+from src.optimizer_search import optimize_with_dynamic_search
 
 
 def main():
     """
-    主函数 - 演示搜索优化流程
+    主函数 - 演示动态 Pass 搜索流程
     """
     print("="*70)
-    print("AI驱动代码体积优化器 - 搜索优化示例")
+    print("AI驱动代码体积优化器 - 动态 Pass 搜索示例")
     print("="*70)
 
-    # 初始化优化器（使用配置文件中的clang路径）
     optimizer = CodeSizeOptimizer(
         config_path="config/optimizer_config.yaml"
     )
 
-    # 创建测试程序
-    test_source = "/tmp/test_search_optimization.c"
+    test_source = "/tmp/test_dynamic_search.c"
     test_content = """
     #include <stdio.h>
     #include <stdlib.h>
@@ -96,45 +95,71 @@ def main():
 
     print(f"\n测试程序: {test_source}")
 
-    # 使用搜索算法优化
-    print("\n1. 使用贝叶斯搜索寻找最优配置...")
-    print("   搜索参数:")
-    print("   - 迭代次数: 50")
-    print("   - 算法: 贝叶斯优化")
-    print("   - 搜索空间: Pass组合、内联阈值等")
+    try:
+        result, search_result = optimize_with_dynamic_search(
+            optimizer,
+            test_source,
+            n_iterations=500,
+            algorithm="bayesian"
+        )
 
-    result, search_result = optimizer.optimize_with_search(
-        test_source,
-        n_iterations=50,
-        algorithm="bayesian"
-    )
+        opt = result.optimized_result
+        print("\n" + "="*70)
+        print("优化结果")
+        print("="*70)
 
-    # 显示搜索结果
-    print("\n2. 搜索结果:")
-    print(f"   最佳配置: {json.dumps(search_result.best_config, indent=4)}")
-    print(f"   最佳值: {search_result.best_value:.4f}")
-    print(f"   总迭代次数: {search_result.total_iterations}")
-    print(f"   收敛: {'是' if search_result.converged else '否'}")
+        print("\n体积指标（基于 .text 段）：")
+        print(f"  基准 .text 大小:        {opt.original_text_size:,} bytes")
+        print(f"  优化后 .text 大小:      {opt.optimized_text_size:,} bytes")
+        print(f"  .text段减小:            {opt.text_section_reduction:,} bytes ({opt.size_reduction_percent:.2f}%)")
 
-    # 显示优化效果
-    print("\n3. 优化效果:")
-    print(f"   体积减小: {result.optimized_result.size_reduction_percent:.2f}%")
-    print(f"   性能变化: {result.optimized_result.execution_time_change_percent:+.2f}%")
+        print(f"\n文件体积指标（辅助信息）：")
+        print(f"  原始文件大小:           {opt.original_size:,} bytes")
+        print(f"  优化后文件大小:         {opt.optimized_size:,} bytes")
 
-    # 搜索历史统计
-    if search_result.search_history:
-        values = [h.get("value", 0) for h in search_result.search_history]
-        print(f"\n4. 搜索历史统计:")
-        print(f"   样本数: {len(values)}")
-        print(f"   平均值: {sum(values)/len(values):.4f}")
-        print(f"   最大值: {max(values):.4f}")
-        print(f"   最小值: {min(values):.4f}")
+        print(f"\n搜索结果：")
+        print(f"  最佳配置:")
+        frontend_level = search_result.best_config.get("frontend_level", "N/A")
+        backend_level = search_result.best_config.get("backend_level", "N/A")
+        print(f"    前端优化层级:          {frontend_level}")
+        print(f"    后端优化层级:          {backend_level}")
+        print(f"  最佳 Pass 组合:")
+        best_passes = search_result.best_config.get("passes", [])
+        for i, p in enumerate(best_passes):
+            print(f"    {i+1}. {p}")
+        print(f"  .text段减小百分比:      {search_result.best_value:.4f}%")
+        print(f"  总迭代次数:             {search_result.total_iterations}")
+        print(f"  搜索耗时:               {search_result.total_time:.2f}秒")
+        print(f"  收敛:                   {'是' if search_result.converged else '否'}")
 
-    # 清理
-    os.remove(test_source)
+        if search_result.search_history:
+            values = [h.get("value", 0) for h in search_result.search_history]
+            print(f"\n搜索历史统计:")
+            print(f"  样本数:   {len(values)}")
+            print(f"  平均值:   {sum(values)/len(values):.4f}%")
+            print(f"  最大值:   {max(values):.4f}%")
+            print(f"  最小值:   {min(values):.4f}%")
+
+        if opt.size_reduction_percent > 0:
+            print("\n✅ 动态搜索成功找到有效的 Pass 组合！")
+            print(f"   从 {len(optimizer.searcher.available_passes)} 个可用 Pass 中搜索出最优组合")
+        else:
+            print("\n⚠️  优化效果不明显，可能需要：")
+            print("   1. 增加迭代次数")
+            print("   2. 使用更复杂的测试程序")
+            print("   3. 调整搜索参数")
+
+    except Exception as e:
+        print(f"\n错误: {e}")
+        import traceback
+        traceback.print_exc()
+
+    finally:
+        if os.path.exists(test_source):
+            os.remove(test_source)
 
     print("\n" + "="*70)
-    print("搜索优化示例完成！")
+    print("动态 Pass 搜索示例完成！")
     print("="*70)
 
 

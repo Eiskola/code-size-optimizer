@@ -1,0 +1,5 @@
+digraph "CFG for 'array_init' function" {
+	label="CFG for 'array_init' function";
+
+	Node0x5ac5ec573290 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{entry:\l  %conv = sext i32 %capacity to i64\l  %mul = shl nsw i64 %conv, 2\l  %call = tail call noalias ptr @malloc(i64 noundef %mul) #11\l  store ptr %call, ptr %arr, align 8, !tbaa !5\l  %size = getelementptr inbounds %struct.Array, ptr %arr, i64 0, i32 1\l  store i32 0, ptr %size, align 8, !tbaa !11\l  %capacity1 = getelementptr inbounds %struct.Array, ptr %arr, i64 0, i32 2\l  store i32 %capacity, ptr %capacity1, align 4, !tbaa !12\l  ret void\l}"];
+}

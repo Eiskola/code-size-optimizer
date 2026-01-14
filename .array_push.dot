@@ -1,0 +1,12 @@
+digraph "CFG for 'array_push' function" {
+	label="CFG for 'array_push' function";
+
+	Node0x5ac5ec57f520 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{entry:\l  %size = getelementptr inbounds %struct.Array, ptr %arr, i64 0, i32 1\l  %0 = load i32, ptr %size, align 8, !tbaa !5\l  %capacity = getelementptr inbounds %struct.Array, ptr %arr, i64 0, i32 2\l  %1 = load i32, ptr %capacity, align 4, !tbaa !11\l  %cmp.not = icmp slt i32 %0, %1\l  br i1 %cmp.not, label %entry.if.end_crit_edge, label %if.then\l|{<s0>T|<s1>F}}"];
+	Node0x5ac5ec57f520:s0 -> Node0x5ac5ec5801b0;
+	Node0x5ac5ec57f520:s1 -> Node0x5ac5ec580200;
+	Node0x5ac5ec5801b0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#f59c7d70",label="{entry.if.end_crit_edge:                           \l  %.pre = load ptr, ptr %arr, align 8, !tbaa !12\l  br label %if.end\l}"];
+	Node0x5ac5ec5801b0 -> Node0x5ac5ec580250;
+	Node0x5ac5ec580200 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#f59c7d70",label="{if.then:                                          \l  %mul = shl nsw i32 %1, 1\l  store i32 %mul, ptr %capacity, align 4, !tbaa !11\l  %2 = load ptr, ptr %arr, align 8, !tbaa !12\l  %conv = sext i32 %mul to i64\l  %mul3 = shl nsw i64 %conv, 2\l  %call = tail call ptr @realloc(ptr noundef %2, i64 noundef %mul3) #11\l  store ptr %call, ptr %arr, align 8, !tbaa !12\l  %.pre14 = load i32, ptr %size, align 8, !tbaa !5\l  br label %if.end\l}"];
+	Node0x5ac5ec580200 -> Node0x5ac5ec580250;
+	Node0x5ac5ec580250 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{if.end:                                           \l  %3 = phi i32 [ %0, %entry.if.end_crit_edge ], [ %.pre14, %if.then ]\l  %4 = phi ptr [ %.pre, %entry.if.end_crit_edge ], [ %call, %if.then ]\l  %inc = add nsw i32 %3, 1\l  store i32 %inc, ptr %size, align 8, !tbaa !5\l  %idxprom = sext i32 %3 to i64\l  %arrayidx = getelementptr inbounds i32, ptr %4, i64 %idxprom\l  store i32 %value, ptr %arrayidx, align 4, !tbaa !13\l  ret void\l}"];
+}
