@@ -117,6 +117,7 @@ class CodeSizeOptimizer:
 
     def _load_config(self, config_path: Optional[str]) -> Dict:
         """加载配置文件"""
+        # 默认配置
         default_config = {
             "compiler": {
                 "clang_path": "clang",
@@ -141,7 +142,8 @@ class CodeSizeOptimizer:
             try:
                 with open(config_path, 'r', encoding='utf-8') as f:
                     config = yaml.safe_load(f)
-                    default_config.update(config)
+                    # 深度合并配置
+                    default_config = self._merge_config(default_config, config)
                     self.logger.info(f"已加载配置文件: {config_path}")
             except Exception as e:
                 self.logger.warning(f"加载配置文件失败: {e}，使用默认配置")
@@ -149,6 +151,16 @@ class CodeSizeOptimizer:
             self.logger.info("使用默认配置")
 
         return default_config
+
+    def _merge_config(self, base: Dict, override: Dict) -> Dict:
+        """深度合并配置字典"""
+        result = base.copy()
+        for key, value in override.items():
+            if key in result and isinstance(result[key], dict) and isinstance(value, dict):
+                result[key] = self._merge_config(result[key], value)
+            else:
+                result[key] = value
+        return result
 
     def _init_modules(self, clang_path: str):
         """初始化各功能模块"""
@@ -162,9 +174,16 @@ class CodeSizeOptimizer:
 
         # 编译器执行器
         compiler_config = self.config.get("compiler", {})
-        # 优先使用配置文件中的clang_path，如果未设置则使用参数值
-        if "clang_path" not in compiler_config or not compiler_config["clang_path"]:
+        # 调试：打印配置中的clang_path
+        self.logger.debug(f"配置中的clang_path: {compiler_config.get('clang_path', '未设置')}")
+        self.logger.debug(f"传入的clang_path参数: {clang_path}")
+        
+        # 优先使用配置文件中的clang_path，如果未设置或为空字符串则使用参数值
+        config_clang_path = compiler_config.get("clang_path", "")
+        if not config_clang_path or config_clang_path == "clang":
             compiler_config["clang_path"] = clang_path
+        self.logger.debug(f"最终使用的clang_path: {compiler_config.get('clang_path')}")
+        
         self.compiler = CompilerExecutor(compiler_config)
 
         # 结果评估器
@@ -315,7 +334,7 @@ class CodeSizeOptimizer:
         perf_baseline = self.compiler.compile(
             source_file,
             "-O3",
-            os.path.join(self.results_dir, f"{program_name}_perf_baseline"
+            os.path.join(self.results_dir, f"{program_name}_perf_baseline")
         )
 
         # 运行性能基准测试

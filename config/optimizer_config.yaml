@@ -5,13 +5,13 @@
 
 base:
   llvm_path: "/usr/local/llvm-15/bin"
-  clang_path: "/usr/local/llvm-15/bin/clang"
   llvm_tools_path: "/usr/local/llvm-15/bin"
   spec2006_path: "/home/eiskola/workspace/SPEC2006"
   work_dir: "/home/eiskola/workspace/code-size-optimizer/workdir"
   results_dir: "/home/eiskola/workspace/code-size-optimizer/results"
 
 compiler:
+  clang_path: "/usr/local/llvm-15/bin/clang"
   baseline_optimization: "-Oz"
   perf_baseline_optimization: "-O3"
   target_arch: "x86-64"
