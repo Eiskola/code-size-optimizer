@@ -186,8 +186,9 @@ class LLVMPassManager:
                 name="-constmerge",
                 full_name="-constmerge",
                 category=PassCategory.FUNCTION_MERGING,
-                description="合并重复常量（Merge Duplicate Global Constants）",
+                description="合并重复常量（Merge Duplicate Global Constants）[LLVM 15已废弃]",
                 priority=20,
+                is_enabled=False,  # LLVM 15中已废弃
                 affects_size=True,
                 risk_level="low"
             ),
@@ -206,8 +207,9 @@ class LLVMPassManager:
                 name="-constprop",
                 full_name="-constprop",
                 category=PassCategory.CONSTANT_OPTIMIZATION,
-                description="常量传播（Constant Propagation）",
+                description="常量传播（Constant Propagation）[LLVM 15已废弃]",
                 priority=10,
+                is_enabled=False,  # LLVM 15中已废弃
                 affects_size=True,
                 affects_performance=True,
                 risk_level="low"
@@ -437,7 +439,6 @@ class LLVMPassManager:
         """创建最小优化流水线"""
         passes = [
             "-dce",
-            "-constmerge",
             "-globalopt"
         ]
 
@@ -455,8 +456,6 @@ class LLVMPassManager:
             "-dce",
             "-bdce",
             "-globaldce",
-            "-constmerge",
-            "-constprop",
             "-globalopt",
             "-mergefunc",
             "-strip-dead-prototypes"
@@ -476,16 +475,13 @@ class LLVMPassManager:
             "-dce",
             "-bdce",
             "-globaldce",
-            "-constmerge",
-            "-constprop",
             "-gvn",
             "-globalopt",
             "-mergefunc",
             "-sroa",
             "-function-attrs",
             "-strip-dead-prototypes",
-            "-internalize",
-            "-strip"
+            "-strip"  # 移除-internalize，避免把main函数内部化
         ]
 
         return PassPipeline(
@@ -502,8 +498,6 @@ class LLVMPassManager:
             "-dce",
             "-bdce",
             "-globaldce",
-            "-constmerge",
-            "-constprop",
             "-globalopt",
             "-mergefunc",
             "-strip-dead-prototypes",
@@ -771,8 +765,8 @@ class LLVMPassManager:
         if program_features.get('const_definitions', 0) > 50:
             suggestions.append({
                 "type": "constant_optimization",
-                "passes": ["-constmerge", "-constprop"],
-                "reason": "程序包含较多常量，建议使用常量合并优化",
+                "passes": ["-gvn"],
+                "reason": "程序包含较多常量，建议使用全局值编号优化",
                 "expected_reduction": "3-8%"
             })
 

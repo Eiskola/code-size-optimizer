@@ -349,26 +349,42 @@ class CompilerExecutor:
                     optimized_ir = os.path.join(temp_dir, "optimized.bc")
                     pass_list = pass_pipeline.strip().split()
 
-                    # 构建opt命令
-                    cmd_opt = [opt_path]
-                    for pass_arg in pass_list:
-                        # 转换参数格式：-dce -> -dce (保持不变)
-                        opt_flag = pass_arg
-                        cmd_opt.append(opt_flag)
-                    cmd_opt.extend(["-o", optimized_ir, ir_file])
+                    # LLVM 15 pass名称映射（移除已废弃的pass）
+                    pass_filter_map = {
+                        "constmerge": None,  # 已废弃，移除
+                        "constprop": None,   # 已废弃，移除
+                    }
 
-                    self.logger.debug(f"运行opt: {' '.join(cmd_opt)}")
+                    # 过滤和标准化pass名称
+                    normalized_passes = []
+                    for p in pass_list:
+                        p_clean = p.lstrip("-")
+                        # 如果在过滤映射中且值为None，跳过
+                        if p_clean in pass_filter_map:
+                            if pass_filter_map[p_clean] is None:
+                                continue
+                            p_clean = pass_filter_map[p_clean]
+                        normalized_passes.append(p_clean)
 
-                    result = subprocess.run(
-                        cmd_opt,
-                        capture_output=True,
-                        text=True,
-                        timeout=timeout
-                    )
+                    if not normalized_passes:
+                        self.logger.warning("所有pass都被过滤，跳过opt步骤")
+                    else:
+                        # 使用legacy pass manager（LLVM 15更稳定）
+                        legacy_passes = ["-" + p for p in normalized_passes]
+                        cmd_opt = [opt_path] + legacy_passes + ["-o", optimized_ir, ir_file]
 
-                    if result.returncode != 0:
-                        self.logger.warning(f"opt运行Pass失败: {result.stderr}")
-                        optimized_ir = ir_file
+                        self.logger.debug(f"运行opt: {' '.join(cmd_opt)}")
+
+                        result = subprocess.run(
+                            cmd_opt,
+                            capture_output=True,
+                            text=True,
+                            timeout=timeout
+                        )
+
+                        if result.returncode != 0:
+                            self.logger.warning(f"opt运行Pass失败: {result.stderr}")
+                            optimized_ir = ir_file
                 else:
                     self.logger.warning("opt工具不可用，仅使用-Oz优化")
 
