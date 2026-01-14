@@ -3,193 +3,134 @@
 # 适用LLVM版本: 15.0.7
 # 适配环境: /usr/local/llvm-15/bin
 
-# 基础配置
 base:
-  # LLVM安装路径（根据实际环境修改）
   llvm_path: "/usr/local/llvm-15/bin"
-  # Clang编译器路径
   clang_path: "/usr/local/llvm-15/bin/clang"
-  # LLVM工具链路径
   llvm_tools_path: "/usr/local/llvm-15/bin"
-  # SPEC2006根目录（根据实际环境修改，请确保该目录存在）
   spec2006_path: "/home/eiskola/workspace/SPEC2006"
-  # 工作目录
   work_dir: "/home/eiskola/workspace/code-size-optimizer/workdir"
-  # 实验结果保存目录
   results_dir: "/home/eiskola/workspace/code-size-optimizer/results"
 
-# 编译器配置
 compiler:
-  # 默认优化级别基准
   baseline_optimization: "-Oz"
-  # 性能对比优化级别
   perf_baseline_optimization: "-O3"
-  # 目标架构
   target_arch: "x86-64"
-  # 编译超时时间（秒）
   compile_timeout: 300
-  # 最大并行编译数
   max_parallel_compiles: 4
 
-# 代码体积优化Pass配置
 passes:
-  # 启用的Pass类别
   enabled_categories:
-    - "dead_code_elimination"    # 死代码消除
-    - "function_merging"         # 函数合并
-    - "constant_optimization"    # 常量优化
-    - "inline_control"           # 内联控制
-    - "loop_optimization"        # 循环优化
-    - "symbol_handling"          # 符号处理
+    - "dead_code_elimination"
+    - "function_merging"
+    - "constant_optimization"
+    - "inline_control"
+    - "loop_optimization"
+    - "symbol_handling"
 
-  # 死代码消除Pass列表
   dead_code_elimination:
-    - "-dce"                      # 死代码消除
-    - "-bdce"                     # 位跟踪死代码消除
-    - "-globaldce"                # 全局死代码消除
-    - "-strip-dead-prototypes"    # 删除未使用的函数声明
+    - "-dce"
+    - "-bdce"
+    - "-globaldce"
+    - "-strip-dead-prototypes"
 
-  # 函数合并Pass列表
   function_merging:
-    - "-mergefunc"               # 合并相同函数
-    - "-constmerge"              # 合并重复常量
-    - "-globalopt"               # 全局变量优化
+    - "-mergefunc"
+    - "-constmerge"
+    - "-globalopt"
 
-  # 常量优化Pass列表
   constant_optimization:
-    - "-constprop"               # 常量传播
-    - "-gvn"                     # 全局值编号
+    - "-constprop"
+    - "-gvn"
 
-  # 内联控制Pass列表
   inline_control:
-    - "-inline"                  # 标准内联
-    - "-always-inline"           # 强制内联
-    # 内联阈值参数（动态调整）
-    inline_threshold: 50
+    - "-inline"
+    - "-always-inline"
+  inline_threshold: 50
 
-  # 循环优化Pass列表（谨慎使用）
   loop_optimization:
-    - "-loop-deletion"          # 删除无用循环
-    - "-loop-idiom"             # 循环 idiom 识别
-    # 避免使用的Pass（会导致代码膨胀）
-    disabled_passes:
-      - "-loop-unroll"          # 循环展开
-      - "-loop-vectorize"       # 循环向量化
-      - "-unroll-threshold=256"
+    - "-loop-deletion"
+    - "-loop-idiom"
+  disabled_passes:
+    - "-loop-unroll"
+    - "-loop-vectorize"
+    - "-unroll-threshold=256"
 
-  # 符号处理Pass列表
   symbol_handling:
-    - "-internalize"            # 符号内部化
-    - "-strip"                  # 符号剥离
-    - "-strip-debug"            # 调试符号剥离
+    - "-internalize"
+    - "-strip"
+    - "-strip-debug"
 
-# 程序特征提取配置
 features:
-  # 启用的特征类别
   enabled_categories:
-    - "syntax_features"        # 语法特征
-    - "semantic_features"      # 语义特征
-    - "structural_features"    # 结构特征
+    - "syntax_features"
+    - "semantic_features"
+    - "structural_features"
 
-  # 语法特征配置
   syntax_features:
     enabled: true
     extract_source_lines: true
     extract_function_counts: true
 
-  # 语义特征配置
   semantic_features:
     enabled: true
     use_llvm_analysis: true
     extract_instruction_counts: true
     extract_memory_access_patterns: true
 
-  # 结构特征配置
   structural_features:
     enabled: true
     extract_control_flow: true
     extract_data_dependencies: true
     extract_call_graph: true
 
-# 优化搜索配置
 search:
-  # 搜索算法选择: "bayesian", "random", "grid", "genetic"
   algorithm: "bayesian"
-  # 最大搜索迭代次数
   max_iterations: 200
-  # 并行搜索worker数
   n_workers: 4
-  # 每次迭代的编译测试次数
   n_startup_trials: 20
-  # 早停条件
   early_stopping:
     enabled: true
     patience: 30
     min_delta: 0.001
-
-  # 搜索空间定义
   search_space:
-    # Pass组合参数
     pass_combinations:
       type: "categorical"
       choices: ["minimal", "standard", "aggressive", "custom"]
-    # 内联阈值范围
     inline_threshold:
       type: "integer"
       low: 0
       high: 500
-    # 是否启用函数合并
     enable_merging:
       type: "boolean"
-    # 是否启用符号剥离
     enable_strip:
       type: "boolean"
 
-# 机器学习模型配置
 ml_model:
-  # 模型类型: "xgboost", "random_forest", "neural_network"
   model_type: "xgboost"
-  # 训练配置
   training:
     n_estimators: 100
     max_depth: 6
     learning_rate: 0.1
     cv_folds: 5
-  # 预测配置
   prediction:
     top_k_predictions: 5
 
-# 性能约束配置
 performance_constraints:
-  # 允许的最大性能下降百分比
   max_performance_degradation: 5.0
-  # 性能测量方法: "execution_time", "instruction_count"
   measurement_method: "execution_time"
-  # 性能测试迭代次数
   measurement_iterations: 3
-  # 超时时间（秒）
   timeout: 60
 
-# 输出配置
 output:
-  # 日志级别: "DEBUG", "INFO", "WARNING", "ERROR"
   log_level: "INFO"
-  # 保存中间结果
   save_intermediate: true
-  # 生成可视化图表
   generate_plots: true
-  # 报告格式: "markdown", "html", "pdf"
   report_format: "markdown"
 
-# 实验配置
 experiment:
-  # 实验名称
   name: "code_size_optimization_exp"
-  # 随机种子
   random_seed: 42
-  # 是否进行多次重复实验
   n_repetitions: 3
-  # SPEC2006程序选择
   selected_programs:
     - "401.bzip2"
     - "462.libquantum"

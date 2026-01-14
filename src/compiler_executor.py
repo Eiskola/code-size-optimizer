@@ -19,6 +19,23 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def pass_name_to_flag(pass_name: str) -> str:
+    """
+    将Pass名称转换为opt命令行参数
+
+    Args:
+        pass_name: Pass名称（如"-dce"）
+
+    Returns:
+        转换后的参数（如"--dce"）
+    """
+    # 移除前导短横线
+    if pass_name.startswith("-"):
+        pass_name = pass_name[1:]
+    # 添加长横线
+    return f"-{pass_name}"
+
+
 class OptimizationLevel(Enum):
     """优化级别枚举"""
     O0 = "-O0"      # 无优化
@@ -266,11 +283,16 @@ class CompilerExecutor:
         """
         使用自定义Pass流水线编译源文件
 
+        正确的LLVM Pass调用流程：
+        1. clang -emit-llvm -c 生成LLVM IR (.bc/.ll)
+        2. opt 工具运行Pass
+        3. clang 链接生成最终可执行文件
+
         Args:
             source_file: 源文件路径
             pass_pipeline: Pass流水线字符串（如"-dce -mergefunc"）
             output_file: 输出文件路径
-            base_optimization: 基础优化级别
+            base_optimization: 基础优化级别（仅用于最终链接阶段）
             timeout: 超时时间
 
         Returns:
@@ -287,26 +309,83 @@ class CompilerExecutor:
             output_file = source_file.replace(".c", "").replace(".cpp", "")
             output_file = os.path.basename(output_file) + "_opt"
 
-        # 构建编译命令
-        cmd = [
-            self.clang_path,
-            base_optimization,
-            f"-mllvm {pass_pipeline}" if pass_pipeline else "",
-            "-o", output_file,
-            source_file
-        ]
-
-        # 过滤空字符串
-        cmd = [c for c in cmd if c]
-
-        self.logger.info(f"使用Pass流水线编译: {pass_pipeline}")
-        self.logger.debug(f"编译命令: {' '.join(cmd)}")
-
-        start_time = time.time()
-
+        # 创建临时文件
+        temp_dir = tempfile.mkdtemp()
         try:
+            # 第一阶段：生成LLVM IR
+            ir_file = os.path.join(temp_dir, "input.bc")
+            cmd_compile = [
+                self.clang_path,
+                "-emit-llvm",
+                "-c",
+                base_optimization,
+                "-o", ir_file,
+                source_file
+            ]
+
+            self.logger.debug(f"生成LLVM IR: {' '.join(cmd_compile)}")
+
             result = subprocess.run(
-                cmd,
+                cmd_compile,
+                capture_output=True,
+                text=True,
+                timeout=timeout
+            )
+
+            if result.returncode != 0:
+                return CompilationResult(
+                    success=False,
+                    error_message=f"生成LLVM IR失败: {result.stderr}",
+                    return_code=result.returncode,
+                    stdout=result.stdout,
+                    stderr=result.stderr
+                )
+
+            # 第二阶段：使用opt运行Pass
+            optimized_ir = ir_file
+            if pass_pipeline:
+                opt_path = self.clang_path.replace("clang", "opt")
+                if os.path.exists(opt_path):
+                    optimized_ir = os.path.join(temp_dir, "optimized.bc")
+                    pass_list = pass_pipeline.strip().split()
+
+                    # 构建opt命令
+                    cmd_opt = [opt_path]
+                    for pass_arg in pass_list:
+                        # 转换参数格式：-dce -> -dce (保持不变)
+                        opt_flag = pass_arg
+                        cmd_opt.append(opt_flag)
+                    cmd_opt.extend(["-o", optimized_ir, ir_file])
+
+                    self.logger.debug(f"运行opt: {' '.join(cmd_opt)}")
+
+                    result = subprocess.run(
+                        cmd_opt,
+                        capture_output=True,
+                        text=True,
+                        timeout=timeout
+                    )
+
+                    if result.returncode != 0:
+                        self.logger.warning(f"opt运行Pass失败: {result.stderr}")
+                        optimized_ir = ir_file
+                else:
+                    self.logger.warning("opt工具不可用，仅使用-Oz优化")
+
+            # 第三阶段：链接生成最终可执行文件
+            cmd_link = [
+                self.clang_path,
+                base_optimization,
+                "-o", output_file,
+                optimized_ir
+            ]
+
+            self.logger.debug(f"链接: {' '.join(cmd_link)}")
+
+            start_time = time.time()
+
+            result = subprocess.run(
+                cmd_link,
                 capture_output=True,
                 text=True,
                 timeout=timeout
@@ -346,6 +425,12 @@ class CompilerExecutor:
                 error_message=str(e),
                 compilation_time=compilation_time
             )
+        finally:
+            # 清理临时文件
+            try:
+                shutil.rmtree(temp_dir)
+            except Exception:
+                pass
 
     def _collect_artifact_info(self, result: CompilationResult):
         """

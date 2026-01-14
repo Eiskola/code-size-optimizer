@@ -162,7 +162,9 @@ class CodeSizeOptimizer:
 
         # 编译器执行器
         compiler_config = self.config.get("compiler", {})
-        compiler_config["clang_path"] = clang_path
+        # 优先使用配置文件中的clang_path，如果未设置则使用参数值
+        if "clang_path" not in compiler_config or not compiler_config["clang_path"]:
+            compiler_config["clang_path"] = clang_path
         self.compiler = CompilerExecutor(compiler_config)
 
         # 结果评估器
@@ -313,7 +315,7 @@ class CodeSizeOptimizer:
         perf_baseline = self.compiler.compile(
             source_file,
             "-O3",
-            os.path.join(self.results_dir, f"{program_name}_perf_baseline")
+            os.path.join(self.results_dir, f"{program_name}_perf_baseline"
         )
 
         # 运行性能基准测试
@@ -744,8 +746,11 @@ def main():
     if args.verbose:
         logging.getLogger().setLevel(logging.DEBUG)
 
-    # 初始化优化器
-    optimizer = CodeSizeOptimizer(config_path=args.config)
+    # 初始化优化器（使用配置文件中的clang路径）
+    optimizer = CodeSizeOptimizer(
+        config_path=args.config,
+        clang_path="/usr/local/llvm-15/bin/clang"
+    )
 
     if args.source:
         if args.batch:

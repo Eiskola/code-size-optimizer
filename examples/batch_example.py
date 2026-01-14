@@ -24,10 +24,9 @@ def main():
     print("AI驱动代码体积优化器 - 批量优化示例")
     print("="*70)
 
-    # 初始化优化器
+    # 初始化优化器（使用配置文件中的clang路径）
     optimizer = CodeSizeOptimizer(
-        config_path="config/optimizer_config.yaml",
-        clang_path="clang"
+        config_path="config/optimizer_config.yaml"
     )
 
     # 创建测试程序列表
