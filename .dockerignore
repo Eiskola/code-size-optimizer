@@ -1,0 +1,50 @@
+# Git
+.git
+.gitignore
+
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+.Python
+env/
+venv/
+ENV/
+*.egg-info
+dist/
+build/
+
+# Documentation
+docs/_build/
+*.md
+*.rst
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+workdir/
+results/
+*.log
+*.tmp
+coverage_report/
+test_report.html
+
+# Tests
+tests/
+.coverage
+.pytest_cache/
+
+# Examples
+examples/*.c
+examples/*.out

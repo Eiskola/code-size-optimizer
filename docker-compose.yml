@@ -1,0 +1,60 @@
+# -*- coding: utf-8 -*-
+"""
+Docker Compose配置
+Docker Compose Configuration
+
+提供容器化部署的编排配置。
+"""
+
+version: '3.8'
+
+services:
+  optimizer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: code-size-optimizer
+    working_dir: /app
+    volumes:
+      - ./workdir:/app/workdir
+      - ./results:/app/results
+      - ./examples:/app/examples
+    environment:
+      - PYTHONUNBUFFERED=1
+    command: python -m src.main --help
+    restart: unless-stopped
+
+  # 开发环境
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: optimizer-dev
+    working_dir: /app
+    volumes:
+      - .:/app
+      - ~/.cache/pip:/root/.cache/pip
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DEBUG=1
+    stdin_open: true
+    tty: true
+    command: bash
+    profiles:
+      - development
+
+  # 测试环境
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: optimizer-test
+    working_dir: /app
+    volumes:
+      - .:/app
+      - ./coverage:/app/coverage
+    environment:
+      - PYTHONUNBUFFERED=1
+    command: bash scripts/run_tests.sh
+    profiles:
+      - testing
