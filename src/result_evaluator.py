@@ -23,6 +23,12 @@ class EvaluationMetrics:
     # 体积指标
     original_size: int = 0                  # 原始大小（字节）
     optimized_size: int = 0                 # 优化后大小（字节）
+    # .text 段原始/优化大小
+    original_text_size: int = 0             # 基准 .text 大小
+    optimized_text_size: int = 0            # 优化后 .text 大小
+    # strip 后文件大小
+    original_stripped_size: int = 0         # 基准 strip 后大小
+    optimized_stripped_size: int = 0        # 优化后 strip 后大小
     size_reduction: int = 0                 # 体积减小量（字节）
     size_reduction_percent: float = 0.0     # 体积减小百分比
     text_section_reduction: int = 0         # .text段减小量
@@ -34,10 +40,8 @@ class EvaluationMetrics:
     execution_time_change: float = 0.0      # 执行时间变化
     execution_time_change_percent: float = 0.0  # 执行时间变化百分比
 
-    # 综合指标
-    efficiency_score: float = 0.0           # 效率得分
+    # 压缩比
     compression_ratio: float = 0.0          # 压缩比
-    performance_preservation: float = 0.0   # 性能保持率
 
     # 实验信息
     optimization_config: str = ""           # 优化配置
@@ -48,6 +52,10 @@ class EvaluationMetrics:
         """转换为字典"""
         return {
             "original_size": self.original_size,
+            "original_text_size": self.original_text_size,
+            "optimized_text_size": self.optimized_text_size,
+            "original_stripped_size": self.original_stripped_size,
+            "optimized_stripped_size": self.optimized_stripped_size,
             "optimized_size": self.optimized_size,
             "size_reduction": self.size_reduction,
             "size_reduction_percent": self.size_reduction_percent,
@@ -57,9 +65,7 @@ class EvaluationMetrics:
             "optimized_execution_time": self.optimized_execution_time,
             "execution_time_change": self.execution_time_change,
             "execution_time_change_percent": self.execution_time_change_percent,
-            "efficiency_score": self.efficiency_score,
             "compression_ratio": self.compression_ratio,
-            "performance_preservation": self.performance_preservation,
             "optimization_config": self.optimization_config,
             "compilation_time": self.compilation_time,
             "passed_constraints": self.passed_constraints
@@ -70,8 +76,7 @@ class EvaluationMetrics:
         return (
             f"体积优化: {self.size_reduction_percent:.2f}% "
             f"(减小 {self.size_reduction} bytes), "
-            f"性能变化: {self.execution_time_change_percent:+.2f}%, "
-            f"效率得分: {self.efficiency_score:.4f}"
+            f"性能变化: {self.execution_time_change_percent:+.2f}%"
         )
 
 
@@ -159,19 +164,25 @@ class ResultEvaluator:
         optimized_time: float,
         baseline_text_size: int = 0,
         optimized_text_size: int = 0,
+        baseline_stripped_size: int = 0,
+        optimized_stripped_size: int = 0,
         optimization_config: str = "",
         compilation_time: float = 0.0
     ) -> EvaluationMetrics:
         """
         评估优化效果
 
+        主要基于 .text 段大小计算体积指标，文件大小作为辅助信息。
+
         Args:
-            baseline_size: 基准大小（字节）
-            optimized_size: 优化后大小（字节）
+            baseline_size: 基准文件大小（字节）
+            optimized_size: 优化后文件大小（字节）
             baseline_time: 基准执行时间（秒）
             optimized_time: 优化后执行时间（秒）
             baseline_text_size: 基准.text段大小
             optimized_text_size: 优化后.text段大小
+            baseline_stripped_size: 基准strip后大小
+            optimized_stripped_size: 优化后strip后大小
             optimization_config: 优化配置字符串
             compilation_time: 编译时间
 
@@ -180,23 +191,35 @@ class ResultEvaluator:
         """
         metrics = EvaluationMetrics()
 
-        # 体积指标计算
+        # 保存原始文件大小（作为辅助信息）
         metrics.original_size = baseline_size
         metrics.optimized_size = optimized_size
-        metrics.size_reduction = baseline_size - optimized_size
+        metrics.original_stripped_size = baseline_stripped_size
+        metrics.optimized_stripped_size = optimized_stripped_size
 
-        if baseline_size > 0:
-            metrics.size_reduction_percent = (
-                metrics.size_reduction / baseline_size * 100
-            )
-            metrics.compression_ratio = optimized_size / baseline_size
+        # .text 段大小（作为主要体积指标）
+        metrics.original_text_size = baseline_text_size
+        metrics.optimized_text_size = optimized_text_size
 
-        # .text段指标计算
+        # 基于 .text 段计算主要体积指标
         if baseline_text_size > 0:
             metrics.text_section_reduction = baseline_text_size - optimized_text_size
             metrics.text_section_reduction_percent = (
                 metrics.text_section_reduction / baseline_text_size * 100
             )
+            # 主要体积指标基于 .text 段
+            metrics.size_reduction = metrics.text_section_reduction
+            metrics.size_reduction_percent = metrics.text_section_reduction_percent
+            # 压缩比也基于 .text 段
+            metrics.compression_ratio = optimized_text_size / baseline_text_size
+        else:
+            # 回退到文件大小（如果没有 .text 段数据）
+            metrics.size_reduction = baseline_size - optimized_size
+            if baseline_size > 0:
+                metrics.size_reduction_percent = (
+                    metrics.size_reduction / baseline_size * 100
+                )
+                metrics.compression_ratio = optimized_size / baseline_size
 
         # 性能指标计算
         metrics.original_execution_time = baseline_time
@@ -208,16 +231,6 @@ class ResultEvaluator:
                 metrics.execution_time_change / baseline_time * 100
             )
 
-        # 综合评分
-        metrics.efficiency_score = self._calculate_efficiency_score(metrics)
-
-        # 性能保持率（100%表示完全保持）
-        if baseline_time > 0:
-            metrics.performance_preservation = max(
-                0,
-                100 - abs(metrics.execution_time_change_percent)
-            )
-
         # 约束检查
         metrics.passed_constraints = self._check_constraints(metrics)
 
@@ -226,36 +239,6 @@ class ResultEvaluator:
         metrics.compilation_time = compilation_time
 
         return metrics
-
-    def _calculate_efficiency_score(self, metrics: EvaluationMetrics) -> float:
-        """
-        计算效率得分
-
-        效率得分综合考虑体积减小和性能影响。
-        体积减小带来正向贡献，性能下降带来负向惩罚。
-
-        Args:
-            metrics: 评估指标
-
-        Returns:
-            float: 效率得分（越高越好）
-        """
-        # 体积得分（0-100分）
-        volume_score = min(100, metrics.size_reduction_percent * 10)
-
-        # 性能调整（如果性能下降，扣分）
-        perf_penalty = 0
-        if metrics.execution_time_change_percent > 0:
-            # 性能下降，按比例扣分
-            perf_penalty = min(50, metrics.execution_time_change_percent * 5)
-        else:
-            # 性能提升，获得额外加分
-            perf_penalty = metrics.execution_time_change_percent * 2
-
-        # 综合得分
-        efficiency = volume_score - perf_penalty
-
-        return max(0, efficiency)
 
     def _check_constraints(self, metrics: EvaluationMetrics) -> bool:
         """
@@ -308,13 +291,11 @@ class ResultEvaluator:
             "best_configuration": None,
             "best_volume_reduction": None,
             "best_performance": None,
-            "best_efficiency": None,
             "configurations": {}
         }
 
         best_volume = None
         best_performance = None
-        best_efficiency = None
 
         for config_name, metrics in results.items():
             comparison["configurations"][config_name] = metrics.to_dict()
@@ -333,10 +314,6 @@ class ResultEvaluator:
                     metrics.execution_time_change_percent
                 )
 
-            # 最佳效率得分
-            if best_efficiency is None or metrics.efficiency_score > best_efficiency[1]:
-                best_efficiency = (config_name, metrics.efficiency_score)
-
         comparison["best_volume_reduction"] = {
             "configuration": best_volume[0],
             "reduction_percent": best_volume[1]
@@ -345,25 +322,6 @@ class ResultEvaluator:
             "configuration": best_performance[0],
             "change_percent": best_performance[1]
         }
-        comparison["best_efficiency"] = {
-            "configuration": best_efficiency[0],
-            "efficiency_score": best_efficiency[1]
-        }
-
-        # 推荐最佳综合配置
-        valid_configs = [
-            (name, m) for name, m in results.items()
-            if m.passed_constraints
-        ]
-        if valid_configs:
-            best_overall = max(
-                valid_configs,
-                key=lambda x: x[1].efficiency_score
-            )
-            comparison["best_overall"] = {
-                "configuration": best_overall[0],
-                "efficiency_score": best_overall[1].efficiency_score
-            }
 
         return comparison
 
@@ -386,31 +344,34 @@ class ResultEvaluator:
 
         # 总体摘要
         report_lines.append("## 总体摘要\n")
-        report_lines.append("| 程序名称 | 体积减小 | 性能变化 | 效率得分 | 约束满足 |\n")
-        report_lines.append("|----------|----------|----------|----------|----------|\n")
+        report_lines.append("| 程序名称 | 体积减小(.text) | 性能变化 | 约束满足 |\n")
+        report_lines.append("|----------|-----------------|----------|----------|\n")
 
-        total_size_reduction = 0
-        total_original_size = 0
+        total_text_reduction = 0
+        total_original_text = 0
 
         for result in experiment_results:
             opt = result.optimized_result
             baseline = result.baseline_result
 
-            total_size_reduction += opt.size_reduction
-            total_original_size += baseline.original_size
+            # 统计 .text 段减小
+            if baseline.original_text_size > 0:
+                total_text_reduction += opt.text_section_reduction
+                total_original_text += baseline.original_text_size
 
             status = "✓" if opt.passed_constraints else "✗"
+            
+            # 体积减小基于 .text 段
             report_lines.append(
                 f"| {result.program_name} | "
                 f"{opt.size_reduction_percent:.2f}% | "
                 f"{opt.execution_time_change_percent:+.2f}% | "
-                f"{opt.efficiency_score:.2f} | "
                 f"{status} |\n"
             )
 
-        if total_original_size > 0:
-            overall_reduction = total_size_reduction / total_original_size * 100
-            report_lines.append(f"\n**总体积减小: {overall_reduction:.2f}%**\n")
+        if total_original_text > 0:
+            overall_reduction = total_text_reduction / total_original_text * 100
+            report_lines.append(f"\n**.text段总体积减小: {overall_reduction:.2f}%**\n")
 
         # 详细结果
         report_lines.append("\n## 详细结果\n")
@@ -422,13 +383,23 @@ class ResultEvaluator:
             opt = result.optimized_result
             baseline = result.baseline_result
 
-            report_lines.append("#### 体积指标\n")
-            report_lines.append(f"- 原始大小: {baseline.original_size} bytes\n")
-            report_lines.append(f"- 优化后大小: {opt.optimized_size} bytes\n")
-            report_lines.append(f"- 体积减小: {opt.size_reduction} bytes ({opt.size_reduction_percent:.2f}%)\n")
+            report_lines.append("#### 体积指标（基于 .text 段）\n")
+            
+            # 主要体积指标：.text 段
+            if baseline.original_text_size > 0:
+                report_lines.append(f"- 基准 .text 大小: {baseline.original_text_size:,} bytes\n")
+                report_lines.append(f"- 优化后 .text 大小: {opt.optimized_text_size:,} bytes\n")
+                report_lines.append(f"- .text段减小: {opt.text_section_reduction:,} bytes ({opt.size_reduction_percent:.2f}%)\n")
+            else:
+                report_lines.append("- .text 段数据不可用\n")
 
-            if opt.text_section_reduction > 0:
-                report_lines.append(f"- .text段减小: {opt.text_section_reduction} bytes ({opt.text_section_reduction_percent:.2f}%)\n")
+            report_lines.append("\n#### 文件体积指标（辅助信息）\n")
+            report_lines.append(f"- 原始文件大小: {baseline.original_size:,} bytes\n")
+            report_lines.append(f"- 优化后文件大小: {opt.optimized_size:,} bytes\n")
+
+            if baseline.original_stripped_size > 0 or opt.optimized_stripped_size > 0:
+                report_lines.append(f"- 原始 strip 后大小: {baseline.original_stripped_size:,} bytes\n")
+                report_lines.append(f"- 优化后 strip 后大小: {opt.optimized_stripped_size:,} bytes\n")
 
             report_lines.append("\n#### 性能指标\n")
             report_lines.append(f"- 原始执行时间: {baseline.original_execution_time:.4f}s\n")
@@ -437,8 +408,6 @@ class ResultEvaluator:
 
             report_lines.append("\n#### 综合评估\n")
             report_lines.append(f"- 压缩比: {opt.compression_ratio:.4f}\n")
-            report_lines.append(f"- 效率得分: {opt.efficiency_score:.2f}\n")
-            report_lines.append(f"- 性能保持率: {opt.performance_preservation:.2f}%\n")
             report_lines.append(f"- 约束满足: {'是' if opt.passed_constraints else '否'}\n")
             report_lines.append(f"- 优化配置: `{opt.optimization_config}`\n")
 
@@ -470,7 +439,6 @@ class ResultEvaluator:
 
         size_reductions = [r.size_reduction_percent for r in results]
         time_changes = [r.execution_time_change_percent for r in results]
-        efficiency_scores = [r.efficiency_score for r in results]
 
         analysis = {
             "volume_reduction": {
@@ -486,13 +454,6 @@ class ResultEvaluator:
                 "min": min(time_changes),
                 "max": max(time_changes),
                 "median": statistics.median(time_changes)
-            },
-            "efficiency_score": {
-                "mean": statistics.mean(efficiency_scores),
-                "std": statistics.stdev(efficiency_scores) if len(efficiency_scores) > 1 else 0,
-                "min": min(efficiency_scores),
-                "max": max(efficiency_scores),
-                "median": statistics.median(efficiency_scores)
             },
             "constraint_pass_rate": sum(1 for r in results if r.passed_constraints) / len(results)
         }
@@ -550,13 +511,19 @@ class ResultEvaluator:
 
         try:
             with open(output_path, 'w', encoding='utf-8', newline='') as f:
+                # 导出字段（.text 段指标优先，文件大小作为辅助信息）
                 fieldnames = [
                     "program_name", "source_file",
+                    # .text 段指标（主要体积指标）
+                    "original_text_size", "optimized_text_size",
+                    "text_section_reduction_bytes", "size_reduction_percent",
+                    # 文件大小指标（辅助信息）
                     "original_size", "optimized_size",
-                    "size_reduction_percent",
+                    # 性能指标
                     "original_time", "optimized_time",
                     "execution_time_change_percent",
-                    "efficiency_score", "passed_constraints",
+                    # 其他信息
+                    "compression_ratio", "passed_constraints", 
                     "optimization_config"
                 ]
 
@@ -568,13 +535,20 @@ class ResultEvaluator:
                     row = {
                         "program_name": result.program_name,
                         "source_file": result.source_file,
+                        # .text 段指标（主要）
+                        "original_text_size": opt.original_text_size,
+                        "optimized_text_size": opt.optimized_text_size,
+                        "text_section_reduction_bytes": opt.text_section_reduction,
+                        "size_reduction_percent": opt.size_reduction_percent,
+                        # 文件大小指标（辅助）
                         "original_size": opt.original_size,
                         "optimized_size": opt.optimized_size,
-                        "size_reduction_percent": opt.size_reduction_percent,
+                        # 性能指标
                         "original_time": opt.original_execution_time,
                         "optimized_time": opt.optimized_execution_time,
                         "execution_time_change_percent": opt.execution_time_change_percent,
-                        "efficiency_score": opt.efficiency_score,
+                        # 其他信息
+                        "compression_ratio": opt.compression_ratio,
                         "passed_constraints": opt.passed_constraints,
                         "optimization_config": opt.optimization_config
                     }

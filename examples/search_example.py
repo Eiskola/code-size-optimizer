@@ -120,7 +120,6 @@ def main():
     print("\n3. 优化效果:")
     print(f"   体积减小: {result.optimized_result.size_reduction_percent:.2f}%")
     print(f"   性能变化: {result.optimized_result.execution_time_change_percent:+.2f}%")
-    print(f"   效率得分: {result.optimized_result.efficiency_score:.2f}")
 
     # 搜索历史统计
     if search_result.search_history:

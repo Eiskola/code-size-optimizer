@@ -2,7 +2,30 @@
 
 ## 📋 流程概述
 
-本项目实现了一个**在 `-Oz` 基础上进一步优化**的编译流程，通过自定义 LLVM Pass 流水线，尝试在 LLVM 最激进的体积优化基础上实现额外的代码体积压缩。
+本项目实现了一个**验证自定义 Pass Pipeline 优化效果**的编译流程。
+
+### 🎯 核心思想
+
+**基准编译**：使用纯 `-Oz` 优化级别（LLVM 标准的代码体积优化基准）
+
+**优化编译**：使用 `-O0` 生成未优化的 IR，然后应用自定义 Pass Pipeline，最后用 `-Oz` 链接
+
+**目标**：验证自定义 Pass Pipeline 是否能提供比纯 `-Oz` 更好的额外优化效果
+
+### 💡 设计理念
+
+为什么不在 `-Oz` 基础上继续优化？
+
+❌ **错误做法**：`clang -Oz` → `opt [passes]` → `clang -Oz`
+- 前端已经用 `-Oz` 深度优化过
+- 中端 Pass 在已优化的 IR 上很难再有作为
+- 额外 Pass 与 `-Oz` 内置优化高度重复
+
+✅ **正确做法**：`clang -O0` → `opt [passes]` → `clang -Oz`
+- 前端 `-O0` 保留完整的未优化 IR
+- 中端自定义 Pass 有充分的优化空间
+- 后端 `-Oz` 保证代码生成质量
+- **LLVM 15.0.7 只提供中端 IR 上的自定义 Pass 能力**
 
 ---
 
@@ -41,31 +64,36 @@ baseline_result = self.compiler.compile(
 
 ### 阶段 2️⃣：应用自定义 Pass 流水线
 
-**目标**：在 `-Oz` 基础上应用额外的优化 Pass
+**目标**：从未优化的 IR 开始，通过自定义 Pass 实现优化
 
-#### 步骤 2.1：生成 LLVM IR
+#### 步骤 2.1：生成未优化的 LLVM IR
 
 ```
 源文件 (program.c)
     ↓
-[clang -emit-llvm -c -Oz -o input.bc program.c]
+[clang -emit-llvm -c -O0 -o input.bc program.c]  ← 关键：使用 -O0
     ↓
-LLVM IR 字节码 (input.bc)
+未优化的 LLVM IR 字节码 (input.bc)
 ```
 
 **代码位置**：`src/compiler_executor.py` - `compile_with_passes()` 方法
 
 ```python
-# 第一阶段：生成LLVM IR
+# 第一阶段：生成LLVM IR（关键：使用-O0）
 cmd_compile = [
     self.clang_path,
     "-emit-llvm",
     "-c",
-    base_optimization,  # "-Oz"
+    "-O0",  # 保留完整未优化的IR，让自定义Pass有优化空间
     "-o", ir_file,
     source_file
 ]
 ```
+
+**关键点**：
+- 使用 `-O0` 而不是 `-Oz`
+- 保留完整的、未优化的 IR
+- 为自定义 Pass 提供充分的优化空间
 
 #### 步骤 2.2：运行 opt 工具应用 Pass
 
@@ -109,11 +137,11 @@ cmd_opt = [opt_path] + legacy_passes + ["-o", optimized_ir, ir_file]
 ```
 优化后的 LLVM IR (optimized.bc)
     ↓
-[clang -Oz -o optimized optimized.bc]
+[clang -Oz -o optimized optimized.bc]  ← 关键：后端使用 -Oz
     ↓
 optimized 可执行文件
-    ├─ file_size: 例如 16384 bytes
-    └─ text_section_size: 例如 1496 bytes
+    ├─ file_size: 例如 15000 bytes  (比 baseline 小)
+    └─ text_section_size: 例如 1350 bytes
 ```
 
 **代码位置**：`src/compiler_executor.py`
@@ -122,11 +150,16 @@ optimized 可执行文件
 # 第三阶段：链接生成最终可执行文件
 cmd_link = [
     self.clang_path,
-    base_optimization,  # "-Oz"
+    "-Oz",  # 关键：后端使用-Oz保证代码生成质量
     "-o", output_file,
     optimized_ir
 ]
 ```
+
+**关键点**：
+- 后端使用 `-Oz` 保证代码生成质量
+- 利用 `-Oz` 的后端优化能力
+- 与基准版本保持后端一致性
 
 ---
 

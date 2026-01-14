@@ -379,6 +379,8 @@ class CodeSizeOptimizer:
             optimized_time=optimized_time,
             baseline_text_size=baseline_result.text_section_size,
             optimized_text_size=optimized_result.text_section_size,
+            baseline_stripped_size=baseline_result.stripped_file_size,
+            optimized_stripped_size=optimized_result.stripped_file_size,
             optimization_config=pass_string,
             compilation_time=optimized_result.compilation_time
         )
@@ -481,6 +483,8 @@ class CodeSizeOptimizer:
             optimized_time=0,
             baseline_text_size=baseline_result.text_section_size,
             optimized_text_size=optimized_result.text_section_size,
+            baseline_stripped_size=baseline_result.stripped_file_size,
+            optimized_stripped_size=optimized_result.stripped_file_size,
             optimization_config=pass_string,
             compilation_time=optimized_result.compilation_time
         )
@@ -654,10 +658,10 @@ class CodeSizeOptimizer:
                 # 比较不同策略
                 strategy_results = self.compare_strategies(source_file)
 
-                # 选择最佳策略进行搜索优化
+                # 选择最佳策略进行搜索优化（基于体积减小）
                 best_strategy = max(
                     strategy_results.items(),
-                    key=lambda x: x[1].optimized_result.efficiency_score
+                    key=lambda x: x[1].optimized_result.size_reduction_percent
                 )[0]
 
                 self.logger.info(f"选择最佳策略: {best_strategy}")
@@ -736,7 +740,6 @@ class CodeSizeOptimizer:
             print(f"\n程序: {result.program_name}")
             print(f"  体积优化: {opt.size_reduction_percent:.2f}%")
             print(f"  性能变化: {opt.execution_time_change_percent:+.2f}%")
-            print(f"  效率得分: {opt.efficiency_score:.2f}")
             print(f"  约束满足: {'是' if opt.passed_constraints else '否'}")
 
         print("\n" + "="*70)
@@ -811,7 +814,6 @@ def main():
             print(f"\n优化完成!")
             print(f"体积减小: {result.optimized_result.size_reduction_percent:.2f}%")
             print(f"性能变化: {result.optimized_result.execution_time_change_percent:+.2f}%")
-            print(f"效率得分: {result.optimized_result.efficiency_score:.2f}")
 
     else:
         print("请提供源文件路径")

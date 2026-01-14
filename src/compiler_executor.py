@@ -62,6 +62,7 @@ class CompilationResult:
     text_section_size: int = 0        # .text段大小
     data_section_size: int = 0        # .data段大小
     bss_section_size: int = 0         # .bss段大小
+    stripped_file_size: int = 0       # strip 后的文件大小（字节）
 
     def to_dict(self) -> Dict[str, Any]:
         """转换为字典"""
@@ -312,13 +313,13 @@ class CompilerExecutor:
         # 创建临时文件
         temp_dir = tempfile.mkdtemp()
         try:
-            # 第一阶段：生成LLVM IR
+            # 第一阶段：生成LLVM IR（使用-O0保留完整未优化的IR）
             ir_file = os.path.join(temp_dir, "input.bc")
             cmd_compile = [
                 self.clang_path,
                 "-emit-llvm",
                 "-c",
-                base_optimization,
+                "-O0",  # 关键：使用-O0生成未优化的IR，让自定义Pass有优化空间
                 "-o", ir_file,
                 source_file
             ]
@@ -344,8 +345,26 @@ class CompilerExecutor:
             # 第二阶段：使用opt运行Pass
             optimized_ir = ir_file
             if pass_pipeline:
-                opt_path = self.clang_path.replace("clang", "opt")
-                if os.path.exists(opt_path):
+                # 获取opt工具路径
+                clang_dir = os.path.dirname(self.clang_path)
+                opt_path = os.path.join(clang_dir, "opt")
+                
+                # 如果opt不在clang同目录，尝试直接使用"opt"
+                if not os.path.exists(opt_path):
+                    opt_path = "opt"
+                
+                # 检查opt是否可用
+                try:
+                    test_result = subprocess.run(
+                        [opt_path, "--version"],
+                        capture_output=True,
+                        timeout=5
+                    )
+                    opt_available = (test_result.returncode == 0)
+                except:
+                    opt_available = False
+                
+                if opt_available:
                     optimized_ir = os.path.join(temp_dir, "optimized.bc")
                     pass_list = pass_pipeline.strip().split()
 
@@ -386,12 +405,12 @@ class CompilerExecutor:
                             self.logger.warning(f"opt运行Pass失败: {result.stderr}")
                             optimized_ir = ir_file
                 else:
-                    self.logger.warning("opt工具不可用，仅使用-Oz优化")
+                    self.logger.warning(f"opt工具不可用（路径: {opt_path}），仅使用-Oz优化")
 
-            # 第三阶段：链接生成最终可执行文件
+            # 第三阶段：链接生成最终可执行文件（使用-Oz保证代码生成质量）
             cmd_link = [
                 self.clang_path,
-                base_optimization,
+                "-Oz",  # 关键：后端使用-Oz保证代码生成质量
                 "-o", output_file,
                 optimized_ir
             ]
@@ -473,9 +492,25 @@ class CompilerExecutor:
                 result.data_section_size = sections.get(".data", 0)
                 result.bss_section_size = sections.get(".bss", 0)
 
+            # 计算 strip 后的文件大小（在临时副本上运行strip，避免修改原文件）
+            try:
+                temp_stripped = output_file + ".stripped_tmp"
+                shutil.copy2(output_file, temp_stripped)
+                strip_cmd = ["strip", "--strip-all", temp_stripped]
+                subprocess.run(strip_cmd, capture_output=True, timeout=10)
+                if os.path.exists(temp_stripped):
+                    result.stripped_file_size = os.path.getsize(temp_stripped)
+                try:
+                    os.remove(temp_stripped)
+                except Exception:
+                    pass
+            except Exception as e:
+                self.logger.debug(f"计算strip后大小失败: {e}")
+
             self.logger.debug(
                 f"文件大小: {result.file_size} bytes, "
-                f".text: {result.text_section_size} bytes"
+                f".text: {result.text_section_size} bytes, "
+                f"stripped: {result.stripped_file_size} bytes"
             )
 
         except Exception as e:

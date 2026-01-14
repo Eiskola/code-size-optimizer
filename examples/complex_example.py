@@ -189,13 +189,13 @@ try:
     
     print("\n策略比较结果:")
     print("-"*70)
-    print(f"{'策略':<15} {'原始大小':<12} {'优化后':<12} {'减小':<10} {'效率得分':<10}")
+    print(f"{'策略':<15} {'原始大小':<12} {'优化后':<12} {'减小':<10}")
     print("-"*70)
     
     for strategy, result in strategy_results.items():
         opt = result.optimized_result
         print(f"{strategy:<15} {opt.original_size:>10}B {opt.optimized_size:>10}B "
-              f"{opt.size_reduction_percent:>8.2f}% {opt.efficiency_score:>9.2f}")
+              f"{opt.size_reduction_percent:>8.2f}%")
     
     print("\n" + "="*70)
     print("结论:")

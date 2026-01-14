@@ -159,7 +159,6 @@ def main():
         print(f"\n程序: {result.program_name}")
         print(f"  体积减小: {result.optimized_result.size_reduction_percent:.2f}%")
         print(f"  性能变化: {result.optimized_result.execution_time_change_percent:+.2f}%")
-        print(f"  效率得分: {result.optimized_result.efficiency_score:.2f}")
 
         all_results.append(result.to_dict())
 
@@ -175,7 +174,6 @@ def main():
     print(f"  处理程序数: {len(results)}")
     print(f"  平均体积减小: {analysis['volume_reduction']['mean']:.2f}%")
     print(f"  平均性能变化: {analysis['performance_change']['mean']:+.2f}%")
-    print(f"  平均效率得分: {analysis['efficiency_score']['mean']:.2f}")
     print(f"  约束满足率: {analysis['constraint_pass_rate']*100:.1f}%")
 
     # 保存结果
