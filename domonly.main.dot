@@ -1,0 +1,5 @@
+digraph "Dominator tree for 'main' function" {
+	label="Dominator tree for 'main' function";
+
+	Node0x64bc91b7cd80 [shape=record,label="{%0}"];
+}

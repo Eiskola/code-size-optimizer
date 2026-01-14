@@ -1,0 +1,12 @@
+digraph "Region Graph for 'main' function" {
+	label="Region Graph for 'main' function";
+
+	Node0x5830bbe2b250 [shape=record,label="{%0}"];
+	colorscheme = "paired12"
+        subgraph cluster_0x5830bbe32ba0 {
+          label = "";
+          style = filled;
+          color = 1
+          Node0x5830bbe2b250;
+        }
+}

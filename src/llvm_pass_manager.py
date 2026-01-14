@@ -15,6 +15,8 @@ from enum import Enum
 from itertools import combinations
 import logging
 
+from .pass_discovery import PassDiscovery, PassInfo
+
 logger = logging.getLogger(__name__)
 
 
@@ -117,6 +119,15 @@ class LLVMPassManager:
         """
         self.config = config or {}
         self._setup_logging()
+        
+        # 初始化动态 Pass 发现器
+        opt_path = self.config.get("opt_path", "opt")
+        self.pass_discovery = PassDiscovery(opt_path)
+        
+        # 发现可用的 pass
+        self.pass_discovery.discover_all()
+        
+        # 初始化 Pass 数据库（现在作为元数据，不再是唯一来源）
         self._initialize_pass_database()
         self._load_config_settings()
 
@@ -379,7 +390,7 @@ class LLVMPassManager:
         optimization_level: str = "-Oz"
     ) -> PassPipeline:
         """
-        创建Pass流水线
+        创建Pass流水线（自动过滤不可用的pass）
 
         Args:
             pass_list: Pass名称列表
@@ -388,19 +399,20 @@ class LLVMPassManager:
         Returns:
             PassPipeline对象
         """
-        # 过滤和验证Pass
-        validated_passes = []
+        # 使用动态发现器过滤不可用的 pass
+        validated_passes = self.pass_discovery.filter_passes(pass_list)
+        
+        # 去重
         seen_passes: Set[str] = set()
-
-        for pass_name in pass_list:
-            pass_obj = self.get_pass(pass_name)
-            if pass_obj and pass_obj.name not in seen_passes:
-                validated_passes.append(pass_name)
-                seen_passes.add(pass_obj.name)
+        unique_passes = []
+        for p in validated_passes:
+            if p not in seen_passes:
+                unique_passes.append(p)
+                seen_passes.add(p)
 
         pipeline = PassPipeline(
             name="custom_pipeline",
-            passes=validated_passes,
+            passes=unique_passes,
             description="自定义优化Pass流水线"
         )
 

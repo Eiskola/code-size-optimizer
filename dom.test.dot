@@ -1,0 +1,5 @@
+digraph "Dominator tree for 'test' function" {
+	label="Dominator tree for 'test' function";
+
+	Node0x626c247b54c0 [shape=record,label="{%0:\l  %1 = add i32 1, 2\l  ret i32 %1\l}"];
+}

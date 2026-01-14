@@ -158,10 +158,23 @@ print(f"体积减小: {result.optimized_result.size_reduction_percent:.2f}%")
 
 ### 使用不同的优化策略
 
+项目提供 4 种预定义优化策略：
+
+| 策略 | 体积减小 | 性能影响 | 风险 | 适用场景 |
+|------|---------|---------|------|----------|
+| **minimal** | 3-5% | ~0% | 低 | 实时系统、性能敏感 |
+| **standard** ⭐ | 8-12% | <2% | 中 | 大多数应用 (推荐) |
+| **aggressive** | 15-20% | 2-5% | 高 | IoT、固件、存储受限 |
+| **balanced** | 10-14% | ~0% | 低 | 服务器、性能优先 |
+
+详细说明请参考: [优化策略详解](docs/OPTIMIZATION_STRATEGIES.md)
+
 ```python
 # 创建不同策略的Pass流水线
-pipeline = optimizer.create_pipeline("aggressive")  # 激进优化
+pipeline = optimizer.create_pipeline("standard")  # 推荐：标准优化
+# pipeline = optimizer.create_pipeline("aggressive")  # 激进优化
 # pipeline = optimizer.create_pipeline("balanced")  # 平衡优化
+# pipeline = optimizer.create_pipeline("minimal")  # 最小优化
 
 # 使用自定义流水线进行优化
 result = optimizer.optimize("program.c", pass_pipeline=pipeline)

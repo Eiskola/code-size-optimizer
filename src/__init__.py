@@ -46,6 +46,14 @@ AI-Driven Code Size Optimizer
 
 import os
 
+def check_optional_dependency(package: str) -> bool:
+    """检查可选依赖是否可用"""
+    try:
+        __import__(package.replace("-", "_"))
+        return True
+    except ImportError:
+        return False
+
 __version__ = "1.0.0"
 __author__ = "MiniMax Agent"
 
@@ -65,6 +73,11 @@ from .llvm_pass_manager import (
     PassCategory
 )
 
+from .pass_discovery import (
+    PassDiscovery,
+    PassInfo
+)
+
 from .compiler_executor import (
     CompilerExecutor,
     CompilationResult,
@@ -78,37 +91,66 @@ from .result_evaluator import (
     ExperimentResult
 )
 
-from .optimizer_search import (
-    OptimizationSearcher,
-    SearchResult,
-    SearchSpace,
-    SearchAlgorithm
-)
+# 可选依赖的条件导入
+try:
+    from .optimizer_search import (
+        OptimizationSearcher,
+        SearchResult,
+        SearchSpace,
+        SearchAlgorithm
+    )
+except ImportError:
+    OptimizationSearcher = None
+    SearchResult = None
+    SearchSpace = None
+    SearchAlgorithm = None
 
-from .ml_models import (
-    MLModelManager,
-    ModelConfig,
-    PredictionResult,
-    XGBoostModel,
-    RandomForestModel,
-    GradientBoostingModel,
-    NeuralNetworkModel
-)
+try:
+    from .ml_models import (
+        MLModelManager,
+        ModelConfig,
+        PredictionResult,
+        XGBoostModel,
+        RandomForestModel,
+        GradientBoostingModel,
+        NeuralNetworkModel
+    )
+except ImportError:
+    MLModelManager = None
+    ModelConfig = None
+    PredictionResult = None
+    XGBoostModel = None
+    RandomForestModel = None
+    GradientBoostingModel = None
+    NeuralNetworkModel = None
 
-from .visualization import (
-    VisualizationGenerator,
-    VisualizationConfig
-)
+try:
+    from .visualization import (
+        VisualizationGenerator,
+        VisualizationConfig
+    )
+except ImportError:
+    VisualizationGenerator = None
+    VisualizationConfig = None
 
-from .performance_monitor import (
-    PerformanceMonitor,
-    ResourceSnapshot,
-    ExecutionMetrics
-)
+try:
+    from .performance_monitor import (
+        PerformanceMonitor,
+        ResourceSnapshot,
+        ExecutionMetrics
+    )
+except ImportError:
+    PerformanceMonitor = None
+    ResourceSnapshot = None
+    ExecutionMetrics = None
 
 from .cli import CLI
 
-from .main import CodeSizeOptimizer, OptimizationConfig
+try:
+    from .main import CodeSizeOptimizer, OptimizationConfig
+except ImportError:
+    CodeSizeOptimizer = None
+    OptimizationConfig = None
 
 # 定义公开API
 __all__ = [
@@ -128,6 +170,8 @@ __all__ = [
     "LLVMPass",
     "PassPipeline",
     "PassCategory",
+    "PassDiscovery",
+    "PassInfo",
 
     # 编译器执行
     "CompilerExecutor",
