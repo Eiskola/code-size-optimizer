@@ -3,67 +3,58 @@
 AI驱动代码体积优化器
 AI-Driven Code Size Optimizer
 
-本项目实现了一个完整的AI驱动代码体积优化系统，用于对C/C++程序进行智能化的代码体积优化。
-
-主要功能：
-1. 程序特征提取：从源代码和LLVM IR中提取多层次程序特征
-2. LLVM Pass管理：管理和组合多种LLVM优化Pass
-3. 编译器执行：自动化执行编译过程并收集结果
-4. 结果评估：计算代码体积和性能指标
-5. 优化搜索：使用贝叶斯优化等算法搜索最优优化配置
-6. 机器学习集成：支持XGBoost、随机森林等ML模型
-7. 可视化：生成优化效果图表和报告
-8. 性能监控：实时监控系统资源使用情况
-9. 命令行接口：提供便捷的命令行操作方式
+模块设计原则：
+- 高内聚：每个模块专注于单一功能
+- 低耦合：模块间依赖最小化
+- 清晰分层：核心功能 → 策略层 → 整合层
 
 模块结构：
-- feature_extractor：程序特征提取
-- llvm_pass_manager：LLVM Pass管理
-- compiler_executor：编译器执行
-- result_evaluator：结果评估
-- optimizer_search：优化搜索
-- ml_models：机器学习模型
-- visualization：可视化
-- performance_monitor：性能监控
-- cli：命令行接口
+1. 核心层（Core）：基础功能组件
+   - feature_extractor: 程序特征提取
+   - compiler_executor: 编译器执行
+   - llvm_pass_manager: LLVM Pass管理
+   - pass_discovery: Pass发现
 
-使用示例：
-    from src import CodeSizeOptimizer
+2. 策略层（Strategies）：优化搜索策略
+   - genetic_optimizer: 遗传算法搜索
+   - intelligent_classifier: 智能文件分类
+   - compilation_db_manager: 编译数据库管理
 
-    optimizer = CodeSizeOptimizer(config_path="config/optimizer_config.yaml")
-    result = optimizer.optimize("path/to/program.c")
-    print(f"体积减小: {result.optimized_result.size_reduction_percent:.2f}%")
+3. 整合层（Integration）：端到端解决方案
+   - differential_optimizer: 差异化分类+GA搜索整合（主入口）
 
-安装方法：
-    pip install -e .
-
-依赖要求：
-    - Python 3.8+
-    - LLVM/Clang 15+
-    - numpy, scipy, scikit-learn
-    - xgboost, optuna
+4. 辅助层（Utilities）：可选辅助功能
+   - result_evaluator: 结果评估
+   - optimizer_search: 贝叶斯优化搜索
+   - ml_models: 机器学习模型
+   - visualization: 可视化
+   - performance_monitor: 性能监控
+   - cli: 命令行接口
 """
 
 import os
 
-def check_optional_dependency(package: str) -> bool:
-    """检查可选依赖是否可用"""
-    try:
-        __import__(package.replace("-", "_"))
-        return True
-    except ImportError:
-        return False
-
 __version__ = "1.0.0"
 __author__ = "MiniMax Agent"
 
-# 导入主要类和函数
+
+# =============================================================================
+# 核心层 (Core) - 基础功能组件
+# =============================================================================
+
 from .feature_extractor import (
     FeatureExtractor,
     ProgramFeatures,
     SyntaxFeatures,
     SemanticFeatures,
     StructuralFeatures
+)
+
+from .compiler_executor import (
+    CompilerExecutor,
+    CompilationResult,
+    PerformanceResult,
+    OptimizationLevel
 )
 
 from .llvm_pass_manager import (
@@ -78,12 +69,50 @@ from .pass_discovery import (
     PassInfo
 )
 
-from .compiler_executor import (
-    CompilerExecutor,
-    CompilationResult,
-    PerformanceResult,
-    OptimizationLevel
+
+# =============================================================================
+# 策略层 (Strategies) - 优化搜索策略
+# =============================================================================
+
+from .genetic_optimizer import (
+    GeneticOptimizer,
+    HierarchicalGeneticOptimizer,
+    Individual,
+    GASearchResult
 )
+
+from .intelligent_classifier import (
+    IntelligentClassifier,
+    FileFeatures,
+    FileProfile,
+    ClassificationStrategy,
+    RuleBasedClassifier,
+    ClusteringClassifier,
+    ImportanceBasedClassifier,
+    FeatureExtractorWithIR
+)
+
+from .compilation_db_manager import (
+    CompilationDatabaseManager,
+    CompilationDatabase,
+    CompileCommand
+)
+
+
+# =============================================================================
+# 整合层 (Integration) - 端到端解决方案
+# =============================================================================
+
+from .differential_optimizer import (
+    DifferentialGAOptimizer,
+    IntegratedOptimizationResult,
+    CategoryConfig
+)
+
+
+# =============================================================================
+# 辅助层 (Utilities) - 可选辅助功能
+# =============================================================================
 
 from .result_evaluator import (
     ResultEvaluator,
@@ -91,7 +120,6 @@ from .result_evaluator import (
     ExperimentResult
 )
 
-# 可选依赖的条件导入
 try:
     from .optimizer_search import (
         OptimizationSearcher,
@@ -105,116 +133,33 @@ except ImportError:
     SearchSpace = None
     SearchAlgorithm = None
 
-try:
-    from .ml_models import (
-        MLModelManager,
-        ModelConfig,
-        PredictionResult,
-        XGBoostModel,
-        RandomForestModel,
-        GradientBoostingModel,
-        NeuralNetworkModel
-    )
-except ImportError:
-    MLModelManager = None
-    ModelConfig = None
-    PredictionResult = None
-    XGBoostModel = None
-    RandomForestModel = None
-    GradientBoostingModel = None
-    NeuralNetworkModel = None
+# 注意：ml_models.py 已删除
+# 当前项目使用遗传算法(GA)进行优化搜索，不需要机器学习模型
 
-try:
-    from .visualization import (
-        VisualizationGenerator,
-        VisualizationConfig
-    )
-except ImportError:
-    VisualizationGenerator = None
-    VisualizationConfig = None
+# 注意：visualization.py 已删除
+# 如需可视化功能，可自行添加 matplotlib 依赖
 
-try:
-    from .performance_monitor import (
-        PerformanceMonitor,
-        ResourceSnapshot,
-        ExecutionMetrics
-    )
-except ImportError:
-    PerformanceMonitor = None
-    ResourceSnapshot = None
-    ExecutionMetrics = None
+from .performance_monitor import (
+    PerformanceMonitor,
+    ResourceSnapshot,
+    ExecutionMetrics
+)
 
 from .cli import CLI
 
 try:
-    from .main import CodeSizeOptimizer, OptimizationConfig
+    from .main import CodeSizeOptimizer
 except ImportError:
     CodeSizeOptimizer = None
-    OptimizationConfig = None
 
-# 定义公开API
-__all__ = [
-    # 版本和作者
-    "__version__",
-    "__author__",
 
-    # 特征提取
-    "FeatureExtractor",
-    "ProgramFeatures",
-    "SyntaxFeatures",
-    "SemanticFeatures",
-    "StructuralFeatures",
+# =============================================================================
+# 旧版模块（保留兼容，但标记为废弃）
+# =============================================================================
 
-    # Pass管理
-    "LLVMPassManager",
-    "LLVMPass",
-    "PassPipeline",
-    "PassCategory",
-    "PassDiscovery",
-    "PassInfo",
-
-    # 编译器执行
-    "CompilerExecutor",
-    "CompilationResult",
-    "PerformanceResult",
-    "OptimizationLevel",
-
-    # 结果评估
-    "ResultEvaluator",
-    "EvaluationMetrics",
-    "ExperimentResult",
-
-    # 优化搜索
-    "OptimizationSearcher",
-    "SearchResult",
-    "SearchSpace",
-    "SearchAlgorithm",
-
-    # 机器学习
-    "MLModelManager",
-    "ModelConfig",
-    "PredictionResult",
-    "XGBoostModel",
-    "RandomForestModel",
-    "GradientBoostingModel",
-    "NeuralNetworkModel",
-
-    # 可视化
-    "VisualizationGenerator",
-    "VisualizationConfig",
-
-    # 性能监控
-    "PerformanceMonitor",
-    "ResourceSnapshot",
-    "ExecutionMetrics",
-
-    # CLI
-    "CLI",
-
-    # 主程序
-    "CodeSizeOptimizer",
-    "OptimizationConfig"
-]
+# 以下模块保留用于向后兼容，但建议使用新模块
+# 已废弃：makefile_parser.py, makefile_integrator.py, global_optimizer.py, intelligent_optimizer.py
+# 建议使用：compilation_db_manager.py, differential_optimizer.py
 
 
 def get_version() -> str:
@@ -262,4 +207,67 @@ def print_info():
         status = "✓" if installed else "✗"
         print(f"  {status} {package}")
 
+    print("\n模块结构:")
+    print("  [Core]      核心层: feature_extractor, compiler_executor, llvm_pass_manager, pass_discovery")
+    print("  [Strategies] 策略层: genetic_optimizer, intelligent_classifier, compilation_db_manager")
+    print("  [Integration] 整合层: differential_optimizer")
+    print("  [Utilities] 辅助层: result_evaluator, optimizer_search, performance_monitor, cli")
+
     print("=" * 60)
+
+
+# 便捷函数：快速开始优化
+def quick_optimize(project_root: str, build_command: str = "make", **kwargs):
+    """
+    快速优化项目（便捷入口）
+    
+    Args:
+        project_root: 项目根目录
+        build_command: 构建命令
+        **kwargs: 其他参数传递给DifferentialGAOptimizer
+        
+    Returns:
+        IntegratedOptimizationResult: 优化结果
+    """
+    from .differential_optimizer import DifferentialGAOptimizer
+    
+    optimizer = DifferentialGAOptimizer(
+        project_root=project_root,
+        **kwargs
+    )
+    
+    return optimizer.optimize(build_command=build_command)
+
+
+# 便捷函数：分析项目
+def analyze_project(project_root: str):
+    """
+    分析项目结构（便捷入口）
+    
+    Args:
+        project_root: 项目根目录
+        
+    Returns:
+        dict: 项目分析结果
+    """
+    from .compilation_db_manager import CompilationDatabaseManager
+    from .intelligent_classifier import IntelligentClassifier, ClassificationStrategy
+    
+    # 生成编译数据库
+    db_manager = CompilationDatabaseManager(project_root)
+    
+    # 如果没有编译数据库，提示用户生成
+    if not db_manager.load():
+        print("提示: 请先运行 'bear -- make' 生成编译数据库")
+        return None
+    
+    # 分类文件
+    classifier = IntelligentClassifier(strategy=ClassificationStrategy.HYBRID)
+    source_files = db_manager.get_all_source_files()
+    profiles = classifier.classify_project(project_root, source_files)
+    
+    return {
+        "source_count": len(source_files),
+        "categories": classifier.get_category_summary(),
+        "profiles": [p.to_dict() for p in profiles]
+    }

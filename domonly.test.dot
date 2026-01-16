@@ -1,5 +1,0 @@
-digraph "Dominator tree for 'test' function" {
-	label="Dominator tree for 'test' function";
-
-	Node0x64bc91b7b4c0 [shape=record,label="{%0}"];
-}
