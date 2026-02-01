@@ -1,0 +1,10 @@
+digraph "CFG for 'unused_calc_func' function" {
+	label="CFG for 'unused_calc_func' function";
+
+	Node0x5a08480b9370 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#b9d0f970",label="{entry}"];
+	Node0x5a08480b9370 -> Node0x5a08480be550;
+	Node0x5a08480be550 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{for.body.i|{<s0>T|<s1>F}}"];
+	Node0x5a08480be550:s0 -> Node0x5a08480be9c0;
+	Node0x5a08480be550:s1 -> Node0x5a08480be550;
+	Node0x5a08480be9c0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#b9d0f970",label="{calculate_series.exit}"];
+}

@@ -1,0 +1,10 @@
+digraph "CFG for 'add_item' function" {
+	label="CFG for 'add_item' function";
+
+	Node0x5b89fa18db30 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{entry|{<s0>T|<s1>F}}"];
+	Node0x5b89fa18db30:s0 -> Node0x5b89fa18eb90;
+	Node0x5b89fa18db30:s1 -> Node0x5b89fa18eb40;
+	Node0x5b89fa18eb40 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#f59c7d70",label="{if.end}"];
+	Node0x5b89fa18eb40 -> Node0x5b89fa18eb90;
+	Node0x5b89fa18eb90 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{return}"];
+}

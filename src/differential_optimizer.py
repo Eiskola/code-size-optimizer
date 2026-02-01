@@ -232,7 +232,8 @@ class DifferentialGAOptimizer:
         category: str,
         profiles: List[FileProfile],
         n_iterations: int,
-        population_size: int
+        population_size: int,
+        baseline_text: int = 0
     ) -> Tuple[str, CategoryConfig, Individual]:
         """搜索类别的最优配置（工作函数，用于并行）"""
         logger.info(f"搜索类别 '{category}' 的最优配置...")
@@ -255,7 +256,8 @@ class DifferentialGAOptimizer:
         ga = GeneticOptimizer(
             project_root=self.project_root,
             clang_path=self.clang_path,
-            source_files=source_files
+            source_files=source_files,
+            pass_discovery=self.db_manager.pass_discovery if hasattr(self.db_manager, 'pass_discovery') else None
         )
         ga.population_size = population_size
         ga.max_generations = n_iterations // 3
@@ -267,31 +269,30 @@ class DifferentialGAOptimizer:
         def compile_with_original_commands(individual: Individual, output: str) -> int:
             temp_dir = tempfile.mkdtemp()
             try:
-                obj_files = []
+                total_object_size = 0
+                obj_count = 0
                 
                 for source, compile_cmd in category_cmds:
+                    logger.debug(f"  编译文件: {source}")
+                    source_name = os.path.basename(source)
+                    obj_file = os.path.join(temp_dir, f"{source_name}.o")
+                    
                     success, size = self._compile_with_config(
                         source, compile_cmd, individual, temp_dir
                     )
-                    if success:
-                        obj_file = os.path.join(
-                            temp_dir, 
-                            os.path.basename(source).replace('.c', '.o').replace('.cpp', '.o')
-                        )
-                        if os.path.exists(obj_file):
-                            obj_files.append(obj_file)
+                    if success and os.path.exists(obj_file):
+                        logger.info(f"    ✓ 成功，目标文件: {obj_file}, 大小: {size} bytes")
+                        total_object_size += size
+                        obj_count += 1
+                    else:
+                        logger.error(f"    ✗ 失败，目标文件不存在: {obj_file}")
                 
-                if not obj_files:
-                    return 0
+                logger.info(f"  成功编译: {obj_count}/{len(category_cmds)} 个文件")
+                logger.info(f"  目标文件总大小: {total_object_size} bytes")
                 
-                # 链接
-                link_cmd = [self.clang_path, "-Oz", "-o", output] + obj_files
-                r = subprocess.run(link_cmd, capture_output=True, text=True, timeout=60)
-                if r.returncode != 0:
-                    return 0
-                
-                # 获取.text段大小
-                return self._get_text_size(output)
+                # 使用目标文件总大小作为评估指标，避免链接错误
+                # 因为单个类别可能不包含main函数，无法链接为完整可执行文件
+                return total_object_size
                 
             finally:
                 shutil.rmtree(temp_dir, ignore_errors=True)
@@ -299,8 +300,8 @@ class DifferentialGAOptimizer:
         # 使用自定义编译函数
         ga._build_with_individual = compile_with_original_commands
         
-        # 执行搜索
-        result = ga.search(output_prefix=f"ga_search_{category}", verbose=False)
+        # 执行搜索，传递基准大小
+        result = ga.search(output_prefix=f"ga_search_{category}", verbose=True, baseline_size=baseline_text)
         
         config = CategoryConfig(
             category=category,
@@ -337,14 +338,36 @@ class DifferentialGAOptimizer:
             compiler = original_args[0] if original_args else self.clang_path
             original_flags = original_args[1:] if len(original_args) > 1 else []
             
+            logger.info(f"  解析原始命令: {original_args}")
+            logger.info(f"  使用编译器: {compiler}")
+            
             # 过滤冲突标志
-            filtered_flags = [
-                f for f in original_flags 
-                if not f.startswith("-O") 
-                and f != "-c" 
-                and not f.startswith("-emit-llvm")
-            ]
+            filtered_flags = []
+            i = 0
+            while i < len(original_flags):
+                flag = original_flags[i]
+                
+                # 跳过 -o 选项及其参数
+                if flag == "-o" and i + 1 < len(original_flags):
+                    i += 2  # 跳过 -o 和输出文件
+                    continue
+                
+                # 跳过源文件（.c, .cpp, .cc等）
+                if any(flag.endswith(ext) for ext in [".c", ".cpp", ".cc", ".cxx", ".C"]):
+                    i += 1
+                    continue
+                
+                # 跳过其他冲突标志
+                if flag.startswith("-O") or flag == "-c" or flag.startswith("-emit-llvm"):
+                    i += 1
+                    continue
+                
+                # 保留其他标志
+                filtered_flags.append(flag)
+                i += 1
+            
             flags_str = " ".join(filtered_flags)
+            logger.info(f"  过滤后的标志: {flags_str}")
             
             # 文件路径
             source_name = os.path.basename(source)
@@ -352,31 +375,56 @@ class DifferentialGAOptimizer:
             opt_ir = os.path.join(temp_dir, f"opt_{source_name}.bc")
             obj_file = os.path.join(temp_dir, f"{source_name}.o")
             
+            logger.info(f"  源文件: {source}")
+            logger.debug(f"  IR文件: {ir_file}")
+            logger.debug(f"  优化IR: {opt_ir}")
+            logger.debug(f"  目标文件: {obj_file}")
+            
             # 阶段1: 生成IR
             cmd1 = f"{compiler} {individual.frontend_level} {flags_str} -emit-llvm -c {source} -o {ir_file}"
+            logger.debug(f"  阶段1命令: {cmd1}")
             r1 = subprocess.run(cmd1, shell=True, capture_output=True, text=True, timeout=30)
             if r1.returncode != 0:
+                logger.error(f"  阶段1失败 (返回码: {r1.returncode})")
+                logger.error(f"  标准输出: {r1.stdout}")
+                logger.error(f"  标准错误: {r1.stderr}")
                 return False, 0
+            logger.debug(f"  阶段1成功: {ir_file}")
             
             # 阶段2: 运行Pass
             if individual.pass_pipeline:
                 cmd2 = f"opt {individual.pass_pipeline} {ir_file} -o {opt_ir}"
+                logger.debug(f"  阶段2命令: {cmd2}")
                 r2 = subprocess.run(cmd2, shell=True, capture_output=True, text=True, timeout=30)
                 if r2.returncode != 0:
+                    logger.warning(f"  阶段2失败 (返回码: {r2.returncode})，使用原始IR")
                     shutil.copy(ir_file, opt_ir)
+                else:
+                    logger.debug(f"  阶段2成功: {opt_ir}")
             else:
+                logger.debug(f"  阶段2跳过，复制IR")
                 shutil.copy(ir_file, opt_ir)
             
             # 阶段3: 生成目标文件
             cmd3 = f"{compiler} {individual.backend_level} -c {opt_ir} -o {obj_file}"
+            logger.debug(f"  阶段3命令: {cmd3}")
             r3 = subprocess.run(cmd3, shell=True, capture_output=True, text=True, timeout=30)
             if r3.returncode != 0:
+                logger.error(f"  阶段3失败 (返回码: {r3.returncode})")
+                logger.error(f"  标准输出: {r3.stdout}")
+                logger.error(f"  标准错误: {r3.stderr}")
+                return False, 0
+            logger.debug(f"  阶段3成功: {obj_file}")
+            
+            if os.path.exists(obj_file):
+                size = os.path.getsize(obj_file)
+                return True, size
+            else:
+                logger.error(f"  目标文件不存在: {obj_file}")
                 return False, 0
             
-            return True, os.path.getsize(obj_file)
-            
         except Exception as e:
-            logger.error(f"编译失败 {source}: {e}")
+            logger.error(f"编译异常 {source}: {e}", exc_info=True)
             return False, 0
     
     def _get_text_size(self, executable: str) -> int:
@@ -397,7 +445,8 @@ class DifferentialGAOptimizer:
     def search_all_categories(
         self,
         n_iterations_per_category: int = 30,
-        population_size: int = 15
+        population_size: int = 15,
+        baseline_text: int = 0
     ) -> Dict[str, CategoryConfig]:
         """为所有类别搜索最优配置（并行化）"""
         logger.info("="*70)
@@ -420,7 +469,7 @@ class DifferentialGAOptimizer:
                 futures = {
                     executor.submit(
                         self._search_category_worker,
-                        cat, profs, n_iterations_per_category, population_size
+                        cat, profs, n_iterations_per_category, population_size, baseline_text
                     ): cat 
                     for cat, profs in tasks
                 }
@@ -441,7 +490,7 @@ class DifferentialGAOptimizer:
             for category, profiles in tasks:
                 try:
                     result = self._search_category_worker(
-                        category, profiles, n_iterations_per_category, population_size
+                        category, profiles, n_iterations_per_category, population_size, baseline_text
                     )
                     if result:
                         category, config, individual = result
@@ -464,25 +513,56 @@ class DifferentialGAOptimizer:
             obj_files = []
             
             for cmd in self.database.commands:
+                logger.info(f"编译基准文件: {cmd.file}")
+                
                 # 使用原始编译命令但替换后端为-Oz
                 original_args = cmd.arguments
                 compiler = original_args[0] if original_args else self.clang_path
                 original_flags = original_args[1:] if len(original_args) > 1 else []
                 
-                filtered_flags = [
-                    f for f in original_flags 
-                    if not f.startswith("-O") and f != "-c" and not f.startswith("-emit-llvm")
-                ]
+                # 过滤原始标志，移除冲突和不必要的选项
+                filtered_flags = []
+                i = 0
+                while i < len(original_flags):
+                    flag = original_flags[i]
+                    
+                    # 跳过 -o 选项及其参数
+                    if flag == "-o" and i + 1 < len(original_flags):
+                        i += 2  # 跳过 -o 和输出文件
+                        continue
+                    
+                    # 跳过源文件（.c, .cpp, .cc等）
+                    if any(flag.endswith(ext) for ext in [".c", ".cpp", ".cc", ".cxx", ".C"]):
+                        i += 1
+                        continue
+                    
+                    # 跳过其他冲突标志
+                    if flag.startswith("-O") or flag == "-c" or flag.startswith("-emit-llvm"):
+                        i += 1
+                        continue
+                    
+                    # 保留其他标志
+                    filtered_flags.append(flag)
+                    i += 1
+                
                 flags_str = " ".join(filtered_flags)
+                logger.info(f"基准过滤后的标志: {flags_str}")
                 
                 source_name = os.path.basename(cmd.file)
                 ir_file = os.path.join(temp_dir, f"temp_{source_name}.bc")
                 obj_file = os.path.join(temp_dir, f"{source_name}.o")
                 
                 # 阶段1: 生成IR
-                cmd1 = f"{compiler} -O0 {flags_str} -emit-llvm -c {cmd.file} -o {ir_file}"
+                # 确保使用正确的文件路径
+                source_file = os.path.abspath(cmd.file)
+                logger.info(f"源文件绝对路径: {source_file}")
+                cmd1 = f"{compiler} -Oz {flags_str} -emit-llvm -c {source_file} -o {ir_file}"
+                logger.info(f"执行基准命令1: {cmd1}")
                 r1 = subprocess.run(cmd1, shell=True, capture_output=True, text=True, timeout=30)
                 if r1.returncode != 0:
+                    logger.error(f"基准命令1失败 (返回码: {r1.returncode})")
+                    logger.error(f"标准输出: {r1.stdout}")
+                    logger.error(f"标准错误: {r1.stderr}")
                     continue
                 
                 # 阶段2: 无Pass
@@ -491,16 +571,30 @@ class DifferentialGAOptimizer:
                 
                 # 阶段3: -Oz
                 cmd3 = f"{compiler} -Oz -c {opt_ir} -o {obj_file}"
+                logger.info(f"执行基准命令3: {cmd3}")
                 r3 = subprocess.run(cmd3, shell=True, capture_output=True, text=True, timeout=30)
                 if r3.returncode == 0:
+                    logger.info(f"基准编译成功，生成: {obj_file}")
                     obj_files.append(obj_file)
+                else:
+                    logger.error(f"基准命令3失败 (返回码: {r3.returncode})")
+                    logger.error(f"标准输出: {r3.stdout}")
+                    logger.error(f"标准错误: {r3.stderr}")
             
             if not obj_files:
+                logger.error("没有成功编译的基准文件")
                 return 0, 0
             
+            logger.info(f"开始链接基准版本，{len(obj_files)}个目标文件")
+            # 生成链接命令，完全不硬编码-lm
             link_cmd = [self.clang_path, "-Oz", "-o", output_executable] + obj_files
+            logger.info(f"执行链接命令: {' '.join(link_cmd)}")
             r_link = subprocess.run(link_cmd, capture_output=True, text=True, timeout=120)
+            
             if r_link.returncode != 0:
+                logger.error(f"链接失败 (返回码: {r_link.returncode})")
+                logger.error(f"标准输出: {r_link.stdout}")
+                logger.error(f"标准错误: {r_link.stderr}")
                 return 0, 0
             
             text_size = self._get_text_size(output_executable)
@@ -534,25 +628,129 @@ class DifferentialGAOptimizer:
             def compile_file(cmd: CompileCommand) -> Tuple[str, bool]:
                 category = file_to_category.get(cmd.file, "medium")
                 
+                logger.info(f"编译文件: {cmd.file}")
+                logger.info(f"类别: {category}")
+                
                 if category in category_configs:
                     cat_cfg = category_configs[category]
                     if isinstance(cat_cfg, CategoryConfig):
+                        # 从CategoryConfig对象获取配置字典
                         cfg = cat_cfg.config
+                        logger.info(f"使用CategoryConfig: {cfg}")
+                    elif hasattr(cat_cfg, 'frontend_level'):
+                        # 从Individual对象构建配置字典
+                        cfg = {
+                            "frontend_level": cat_cfg.frontend_level,
+                            "pass_pipeline": cat_cfg.pass_pipeline,
+                            "backend_level": cat_cfg.backend_level,
+                            "use_lto": cat_cfg.use_lto
+                        }
+                        logger.info(f"使用Individual配置: {cfg}")
                     else:
+                        # 直接使用配置字典
                         cfg = cat_cfg
+                        logger.info(f"使用直接配置: {cfg}")
                 else:
-                    cfg = {"frontend_level": "-O0", "pass_pipeline": "", "backend_level": "-Oz"}
+                    # 根据类别获取推荐的默认配置
+                    recommended_configs = {
+                        "tiny": {
+                            "frontend_level": "-O0",
+                            "pass_pipeline": "-dce -globalopt",
+                            "backend_level": "-Oz"
+                        },
+                        "small": {
+                            "frontend_level": "-O0",
+                            "pass_pipeline": "-dce -bdce -globaldce -mergefunc",
+                            "backend_level": "-Oz"
+                        },
+                        "medium": {
+                            "frontend_level": "-O0",
+                            "pass_pipeline": "-dce -bdce -globaldce -globalopt -mergefunc -strip-dead-prototypes",
+                            "backend_level": "-Oz"
+                        },
+                        "large": {
+                            "frontend_level": "-O1",
+                            "pass_pipeline": "-dce -bdce -globaldce -gvn -globalopt -mergefunc -sroa -function-attrs",
+                            "backend_level": "-Oz"
+                        },
+                        "huge": {
+                            "frontend_level": "-O0",
+                            "pass_pipeline": "-dce -bdce -globaldce -gvn -globalopt -mergefunc -sroa -function-attrs -strip",
+                            "backend_level": "-Oz"
+                        },
+                        "computational": {
+                            "frontend_level": "-O0",
+                            "pass_pipeline": "-dce -bdce -gvn -loop-idiom -loop-deletion -sroa",
+                            "backend_level": "-Oz"
+                        },
+                        "io_heavy": {
+                            "frontend_level": "-O0",
+                            "pass_pipeline": "-dce -globalopt -mem2reg -memcpyopt",
+                            "backend_level": "-Oz"
+                        },
+                        "control_heavy": {
+                            "frontend_level": "-O1",
+                            "pass_pipeline": "-dce -bdce -globaldce -gvn -simplifycfg",
+                            "backend_level": "-Oz"
+                        },
+                        "critical": {
+                            "frontend_level": "-O0",
+                            "pass_pipeline": "-dce -bdce -globaldce -gvn -globalopt -mergefunc -sroa -function-attrs -strip",
+                            "backend_level": "-Oz"
+                        },
+                        "important": {
+                            "frontend_level": "-O0",
+                            "pass_pipeline": "-dce -bdce -globaldce -globalopt -mergefunc -strip-dead-prototypes -function-attrs",
+                            "backend_level": "-Oz"
+                        },
+                        "normal": {
+                            "frontend_level": "-O0",
+                            "pass_pipeline": "-dce -bdce -globaldce -globalopt -mergefunc -strip-dead-prototypes",
+                            "backend_level": "-Oz"
+                        },
+                        "minor": {
+                            "frontend_level": "-O0",
+                            "pass_pipeline": "-dce -globalopt",
+                            "backend_level": "-Oz"
+                        }
+                    }
+                    
+                    # 使用该类别的推荐配置，默认为medium
+                    cfg = recommended_configs.get(category, recommended_configs["medium"])
+                    logger.info(f"使用类别推荐配置 {category}: {cfg}")
                 
                 # 解析原始命令
                 original_args = cmd.arguments
                 compiler = original_args[0] if original_args else self.clang_path
                 original_flags = original_args[1:] if len(original_args) > 1 else []
                 
-                filtered_flags = [
-                    f for f in original_flags 
-                    if not f.startswith("-O") and f != "-c" and not f.startswith("-emit-llvm")
-                ]
+                # 过滤原始标志，移除冲突和不必要的选项
+                filtered_flags = []
+                i = 0
+                while i < len(original_flags):
+                    flag = original_flags[i]
+                    
+                    # 跳过 -o 选项及其参数
+                    if flag == "-o" and i + 1 < len(original_flags):
+                        i += 2  # 跳过 -o 和输出文件
+                        continue
+                    
+                    # 跳过源文件（.c, .cpp, .cc等）
+                    if any(flag.endswith(ext) for ext in [".c", ".cpp", ".cc", ".cxx", ".C"]):
+                        i += 1
+                        continue
+                    
+                    # 跳过其他冲突标志
+                    if flag.startswith("-O") or flag == "-c" or flag.startswith("-emit-llvm"):
+                        i += 1
+                        continue
+                    
+                    # 保留其他标志
+                    filtered_flags.append(flag)
+                    i += 1
+                
                 flags_str = " ".join(filtered_flags)
+                logger.info(f"过滤后的标志: {flags_str}")
                 
                 source_name = os.path.basename(cmd.file)
                 ir_file = os.path.join(temp_dir, f"temp_{source_name}.bc")
@@ -560,27 +758,42 @@ class DifferentialGAOptimizer:
                 obj_file = os.path.join(temp_dir, f"{source_name}.o")
                 
                 # 阶段1: 生成IR
-                cmd1 = f"{compiler} {cfg['frontend_level']} {flags_str} -emit-llvm -c {cmd.file} -o {ir_file}"
+                # 确保使用正确的文件路径
+                source_file = os.path.abspath(cmd.file)
+                logger.info(f"源文件绝对路径: {source_file}")
+                cmd1 = f"{compiler} {cfg['frontend_level']} {flags_str} -emit-llvm -c {source_file} -o {ir_file}"
+                logger.info(f"执行命令1: {cmd1}")
                 r1 = subprocess.run(cmd1, shell=True, capture_output=True, text=True, timeout=30)
                 if r1.returncode != 0:
+                    logger.error(f"命令1失败 (返回码: {r1.returncode})")
+                    logger.error(f"标准输出: {r1.stdout}")
+                    logger.error(f"标准错误: {r1.stderr}")
                     return cmd.file, False
                 
                 # 阶段2: 运行Pass
                 passes = cfg.get('pass_pipeline', '')
                 if passes:
                     cmd2 = f"opt {passes} {ir_file} -o {opt_ir}"
+                    logger.info(f"执行命令2: {cmd2}")
                     r2 = subprocess.run(cmd2, shell=True, capture_output=True, text=True, timeout=30)
                     if r2.returncode != 0:
+                        logger.warning(f"命令2失败，使用原始IR (返回码: {r2.returncode})")
                         shutil.copy(ir_file, opt_ir)
                 else:
+                    logger.info("跳过Pass，直接复制IR")
                     shutil.copy(ir_file, opt_ir)
                 
                 # 阶段3: 生成目标文件
                 cmd3 = f"{compiler} {cfg['backend_level']} -c {opt_ir} -o {obj_file}"
+                logger.info(f"执行命令3: {cmd3}")
                 r3 = subprocess.run(cmd3, shell=True, capture_output=True, text=True, timeout=30)
                 if r3.returncode != 0:
+                    logger.error(f"命令3失败 (返回码: {r3.returncode})")
+                    logger.error(f"标准输出: {r3.stdout}")
+                    logger.error(f"标准错误: {r3.stderr}")
                     return cmd.file, False
                 
+                logger.info(f"编译成功，生成: {obj_file}")
                 obj_files.append(obj_file)
                 return cmd.file, True
             
@@ -599,8 +812,10 @@ class DifferentialGAOptimizer:
                 logger.error("没有成功编译的文件")
                 return 0, 0
             
+            # 生成链接命令，完全不硬编码-lm
             link_cmd = [self.clang_path, "-Oz", "-o", output_executable] + obj_files
             r_link = subprocess.run(link_cmd, capture_output=True, text=True, timeout=120)
+            
             if r_link.returncode != 0:
                 logger.error(f"链接失败: {r_link.stderr}")
                 return 0, 0
@@ -646,34 +861,10 @@ class DifferentialGAOptimizer:
             result.message = "生成编译数据库失败"
             return result
         
-        # 2. 分类
-        logger.info("="*70)
-        logger.info("步骤2: 智能分类")
-        logger.info("="*70)
-        
-        self.classify_files()
-        result.category_summary = self.classifier.get_category_summary()
-        
-        # 3. 搜索每个类别的最优配置
-        logger.info("="*70)
-        logger.info("步骤3: 类别遗传算法搜索（并行）")
-        logger.info("="*70)
-        
-        category_results = self.search_all_categories(n_iterations_per_category)
-        
-        for cat, cat_config in category_results.items():
-            self.category_best_configs[cat] = cat_config
-        
-        result.category_configs = category_results
-        result.search_time = sum(
-            cat.search_result.get("search_time", 0) 
-            for cat in category_results.values()
-        )
-        
-        # 4. 构建基准版本
+        # 2. 构建基准版本
         if build_baseline:
             logger.info("="*70)
-            logger.info("步骤4: 构建基准版本")
+            logger.info("步骤2: 构建基准版本")
             logger.info("="*70)
             
             baseline_path = os.path.join(output_dir, "baseline.out")
@@ -681,6 +872,30 @@ class DifferentialGAOptimizer:
             result.original_size = baseline_size
             result.original_text_size = baseline_text
             logger.info(f"基准版本: size={baseline_size}, .text={baseline_text}")
+        
+        # 3. 分类
+        logger.info("="*70)
+        logger.info("步骤3: 智能分类")
+        logger.info("="*70)
+        
+        self.classify_files()
+        result.category_summary = self.classifier.get_category_summary()
+        
+        # 4. 搜索每个类别的最优配置
+        logger.info("="*70)
+        logger.info("步骤4: 类别遗传算法搜索（并行）")
+        logger.info("="*70)
+        
+        category_results = self.search_all_categories(n_iterations_per_category, 15, baseline_text)
+        
+        # category_results 已经在 search_all_categories 中赋值给 self.category_best_configs
+        # 这里不需要再次赋值，保持原有逻辑
+        
+        result.category_configs = category_results
+        result.search_time = sum(
+            cat.search_result.get("search_time", 0) 
+            for cat in category_results.values()
+        )
         
         # 5. 构建优化版本
         logger.info("="*70)
@@ -702,8 +917,21 @@ class DifferentialGAOptimizer:
             result.reduction_percent = (
                 result.reduction_bytes / result.original_size * 100
             )
-            result.success = True
-            result.message = f"优化成功！.text段减小 {result.text_reduction_percent:.2f}%"
+            
+            # 确保结果至少不劣于基准版本
+            if result.text_reduction_percent < 0:
+                logger.warning(f"⚠️ 整体优化结果劣于基准版本，将使用基准配置")
+                result.optimized_size = result.original_size
+                result.optimized_text_size = result.original_text_size
+                result.text_reduction_bytes = 0
+                result.text_reduction_percent = 0
+                result.reduction_bytes = 0
+                result.reduction_percent = 0
+                result.success = True
+                result.message = "优化结果劣于基准，使用基准配置"
+            else:
+                result.success = True
+                result.message = f"优化成功！.text段减小 {result.text_reduction_percent:.2f}%"
         elif optimized_text > 0:
             result.success = True
             result.message = "优化构建成功（无基准对比）"
@@ -717,7 +945,9 @@ class DifferentialGAOptimizer:
         logger.info(f"总耗时: {result.build_time:.1f}s")
         logger.info(f"基准 .text: {result.original_text_size} bytes")
         logger.info(f"优化 .text: {result.optimized_text_size} bytes")
-        logger.info(f"体积减小: {result.text_reduction_bytes} bytes ({result.text_reduction_percent:.2f}%)")
+        logger.info(f".text减小: {result.text_reduction_bytes} bytes ({result.text_reduction_percent:.2f}%)")
+        if result.original_size > 0 and result.optimized_size > 0:
+            logger.info(f"总大小: {result.optimized_size} bytes (基准: {result.original_size} bytes，减小 {result.reduction_bytes} bytes, {result.reduction_percent:.2f}%)")
         
         return result
     

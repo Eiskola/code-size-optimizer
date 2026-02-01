@@ -1,0 +1,10 @@
+digraph "CFG for 'factorial' function" {
+	label="CFG for 'factorial' function";
+
+	Node0x5a08480ad700 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{entry|{<s0>T|<s1>F}}"];
+	Node0x5a08480ad700:s0 -> Node0x5a08480b4ed0;
+	Node0x5a08480ad700:s1 -> Node0x5a08480b4f20;
+	Node0x5a08480b4ed0 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{common.ret}"];
+	Node0x5a08480b4f20 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#f59c7d70",label="{if.end}"];
+	Node0x5a08480b4f20 -> Node0x5a08480b4ed0;
+}

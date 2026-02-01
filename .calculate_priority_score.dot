@@ -1,0 +1,5 @@
+digraph "CFG for 'calculate_priority_score' function" {
+	label="CFG for 'calculate_priority_score' function";
+
+	Node0x5b89fa190670 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{entry}"];
+}

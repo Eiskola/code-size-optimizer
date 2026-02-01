@@ -1,0 +1,20 @@
+digraph "CFG for 'count_primes' function" {
+	label="CFG for 'count_primes' function";
+
+	Node0x5a08480b9bb0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#a1c0ff70",label="{entry|{<s0>T|<s1>F}}"];
+	Node0x5a08480b9bb0:s0 -> Node0x5a08480ba5c0;
+	Node0x5a08480b9bb0:s1 -> Node0x5a08480ba1e0;
+	Node0x5a08480ba1e0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#f7af9170",label="{for.cond1.preheader|{<s0>T|<s1>F}}"];
+	Node0x5a08480ba1e0:s0 -> Node0x5a08480ba6b0;
+	Node0x5a08480ba1e0:s1 -> Node0x5a08480ba610;
+	Node0x5a08480ba5c0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#a1c0ff70",label="{for.cond.cleanup}"];
+	Node0x5a08480ba610 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{for.cond1|{<s0>T|<s1>F}}"];
+	Node0x5a08480ba610:s0 -> Node0x5a08480ba6b0;
+	Node0x5a08480ba610:s1 -> Node0x5a08480ba660;
+	Node0x5a08480ba660 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{for.body4|{<s0>T|<s1>F}}"];
+	Node0x5a08480ba660:s0 -> Node0x5a08480ba6b0;
+	Node0x5a08480ba660:s1 -> Node0x5a08480ba610;
+	Node0x5a08480ba6b0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#f7af9170",label="{cleanup|{<s0>T|<s1>F}}"];
+	Node0x5a08480ba6b0:s0 -> Node0x5a08480ba5c0;
+	Node0x5a08480ba6b0:s1 -> Node0x5a08480ba1e0;
+}

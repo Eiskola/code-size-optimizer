@@ -1,0 +1,24 @@
+digraph "CFG for 'sort_by_priority' function" {
+	label="CFG for 'sort_by_priority' function";
+
+	Node0x5b89fa192a60 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#96b7ff70",label="{entry|{<s0>T|<s1>F}}"];
+	Node0x5b89fa192a60:s0 -> Node0x5b89fa193c10;
+	Node0x5b89fa192a60:s1 -> Node0x5b89fa193bc0;
+	Node0x5b89fa193b70 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#f5c1a970",label="{for.cond.loopexit|{<s0>T|<s1>F}}"];
+	Node0x5b89fa193b70:s0 -> Node0x5b89fa193c10;
+	Node0x5b89fa193b70:s1 -> Node0x5b89fa193bc0;
+	Node0x5b89fa193bc0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#96b7ff70",label="{for.cond.cleanup}"];
+	Node0x5b89fa193c10 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#f5c1a970",label="{for.body|{<s0>T|<s1>F}}"];
+	Node0x5b89fa193c10:s0 -> Node0x5b89fa193c60;
+	Node0x5b89fa193c10:s1 -> Node0x5b89fa193b70;
+	Node0x5b89fa193c60 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#e8d6cc70",label="{for.body5.lr.ph}"];
+	Node0x5b89fa193c60 -> Node0x5b89fa193cb0;
+	Node0x5b89fa193cb0 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{for.body5|{<s0>T|<s1>F}}"];
+	Node0x5b89fa193cb0:s0 -> Node0x5b89fa193d00;
+	Node0x5b89fa193cb0:s1 -> Node0x5b89fa193d50;
+	Node0x5b89fa193d00 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#d6524470",label="{if.then}"];
+	Node0x5b89fa193d00 -> Node0x5b89fa193d50;
+	Node0x5b89fa193d50 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{for.inc|{<s0>T|<s1>F}}"];
+	Node0x5b89fa193d50:s0 -> Node0x5b89fa193cb0;
+	Node0x5b89fa193d50:s1 -> Node0x5b89fa193b70;
+}

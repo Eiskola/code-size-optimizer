@@ -1,0 +1,11 @@
+digraph "CFG for 'calculate_series' function" {
+	label="CFG for 'calculate_series' function";
+
+	Node0x5a08480b70c0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#c5d6f270",label="{entry|{<s0>T|<s1>F}}"];
+	Node0x5a08480b70c0:s0 -> Node0x5a08480b7700;
+	Node0x5a08480b70c0:s1 -> Node0x5a08480b8460;
+	Node0x5a08480b7700 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#c5d6f270",label="{for.cond.cleanup}"];
+	Node0x5a08480b8460 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{for.body|{<s0>T|<s1>F}}"];
+	Node0x5a08480b8460:s0 -> Node0x5a08480b7700;
+	Node0x5a08480b8460:s1 -> Node0x5a08480b8460;
+}

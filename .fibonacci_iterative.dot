@@ -1,0 +1,11 @@
+digraph "CFG for 'fibonacci_iterative' function" {
+	label="CFG for 'fibonacci_iterative' function";
+
+	Node0x5a08480b6510 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#c7d7f070",label="{entry|{<s0>T|<s1>F}}"];
+	Node0x5a08480b6510:s0 -> Node0x5a08480b6e20;
+	Node0x5a08480b6510:s1 -> Node0x5a08480b6a70;
+	Node0x5a08480b6a70 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{for.body|{<s0>T|<s1>F}}"];
+	Node0x5a08480b6a70:s0 -> Node0x5a08480b6e20;
+	Node0x5a08480b6a70:s1 -> Node0x5a08480b6a70;
+	Node0x5a08480b6e20 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#c7d7f070",label="{return}"];
+}

@@ -1,0 +1,18 @@
+digraph "CFG for 'process_manager' function" {
+	label="CFG for 'process_manager' function";
+
+	Node0x5b89fa190840 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#cedaeb70",label="{entry|{<s0>T|<s1>F}}"];
+	Node0x5b89fa190840:s0 -> Node0x5b89fa191480;
+	Node0x5b89fa190840:s1 -> Node0x5b89fa1914d0;
+	Node0x5b89fa191480 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#b9d0f970",label="{for.body.lr.ph}"];
+	Node0x5b89fa191480 -> Node0x5b89fa191520;
+	Node0x5b89fa1914d0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#cedaeb70",label="{for.cond.cleanup}"];
+	Node0x5b89fa191520 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{for.body|{<s0>T|<s1>F}}"];
+	Node0x5b89fa191520:s0 -> Node0x5b89fa191570;
+	Node0x5b89fa191520:s1 -> Node0x5b89fa1915c0;
+	Node0x5b89fa191570 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#de614d70",label="{if.then}"];
+	Node0x5b89fa191570 -> Node0x5b89fa1915c0;
+	Node0x5b89fa1915c0 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{if.end|{<s0>T|<s1>F}}"];
+	Node0x5b89fa1915c0:s0 -> Node0x5b89fa1914d0;
+	Node0x5b89fa1915c0:s1 -> Node0x5b89fa191520;
+}

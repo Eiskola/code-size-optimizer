@@ -1,0 +1,12 @@
+digraph "CFG for 'fibonacci' function" {
+	label="CFG for 'fibonacci' function";
+
+	Node0x5a08480b5b50 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{entry|{<s0>T|<s1>F}}"];
+	Node0x5a08480b5b50:s0 -> Node0x5a08480b5ff0;
+	Node0x5a08480b5b50:s1 -> Node0x5a08480b61f0;
+	Node0x5a08480b5ff0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#f59c7d70",label="{if.then}"];
+	Node0x5a08480b5ff0 -> Node0x5a08480b61a0;
+	Node0x5a08480b61a0 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{common.ret}"];
+	Node0x5a08480b61f0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#f59c7d70",label="{if.end}"];
+	Node0x5a08480b61f0 -> Node0x5a08480b61a0;
+}

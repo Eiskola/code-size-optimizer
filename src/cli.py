@@ -368,6 +368,7 @@ class CLI:
         print("优化结果")
         print("="*60)
         print(f"程序: {result.program_name}")
+        print(f".text减小: {result.optimized_result.text_section_reduction_percent:.2f}%")
         print(f"体积减小: {result.optimized_result.size_reduction_percent:.2f}%")
         print(f"性能变化: {result.optimized_result.execution_time_change_percent:+.2f}%")
         print(f"效率得分: {result.optimized_result.efficiency_score:.2f}")
@@ -399,6 +400,7 @@ class CLI:
         print(f"迭代次数: {search_result.total_iterations}")
         print(f"收敛: {'是' if search_result.converged else '否'}")
         print("\n优化效果:")
+        print(f"  .text减小: {result.optimized_result.text_section_reduction_percent:.2f}%")
         print(f"  体积减小: {result.optimized_result.size_reduction_percent:.2f}%")
         print(f"  性能变化: {result.optimized_result.execution_time_change_percent:+.2f}%")
         print("="*60)
@@ -431,6 +433,7 @@ class CLI:
             strategy_results = optimizer.compare_strategies(source, args.strategies)
             all_results[program_name] = {
                 strategy: {
+                    "text_reduction": r.optimized_result.text_section_reduction_percent,
                     "size_reduction": r.optimized_result.size_reduction_percent,
                     "performance_change": r.optimized_result.execution_time_change_percent,
                     "efficiency": r.optimized_result.efficiency_score
@@ -439,18 +442,19 @@ class CLI:
             }
 
         # 输出比较结果
-        print("\n" + "="*80)
+        print("\n" + "="*90)
         print("策略比较结果")
-        print("="*80)
+        print("="*90)
 
         for program, results in all_results.items():
             print(f"\n程序: {program}")
-            print("-"*60)
-            print(f"{'策略':<15} {'体积减小':<12} {'性能变化':<12} {'效率得分':<12}")
-            print("-"*60)
+            print("-"*90)
+            print(f"{'策略':<15} {'.text减小':<12} {'体积减小':<12} {'性能变化':<12} {'效率得分':<12}")
+            print("-"*90)
 
             for strategy, metrics in results.items():
-                print(f"{strategy:<15} {metrics['size_reduction']:>8.2f}% "
+                print(f"{strategy:<15} {metrics['text_reduction']:>8.2f}% "
+                      f"{metrics['size_reduction']:>8.2f}% "
                       f"{metrics['performance_change']:>+9.2f}% "
                       f"{metrics['efficiency']:>10.2f}")
 

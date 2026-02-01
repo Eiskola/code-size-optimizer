@@ -1,0 +1,13 @@
+digraph "CFG for 'matrix_trace' function" {
+	label="CFG for 'matrix_trace' function";
+
+	Node0x5a08480ba9c0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#cedaeb70",label="{entry|{<s0>T|<s1>F}}"];
+	Node0x5a08480ba9c0:s0 -> Node0x5a08480baba0;
+	Node0x5a08480ba9c0:s1 -> Node0x5a08480b8e50;
+	Node0x5a08480baba0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#b9d0f970",label="{for.body.preheader}"];
+	Node0x5a08480baba0 -> Node0x5a08480b8ea0;
+	Node0x5a08480b8e50 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#cedaeb70",label="{for.cond.cleanup}"];
+	Node0x5a08480b8ea0 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{for.body|{<s0>T|<s1>F}}"];
+	Node0x5a08480b8ea0:s0 -> Node0x5a08480b8e50;
+	Node0x5a08480b8ea0:s1 -> Node0x5a08480b8ea0;
+}

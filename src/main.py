@@ -738,6 +738,7 @@ class CodeSizeOptimizer:
         for result in results:
             opt = result.optimized_result
             print(f"\n程序: {result.program_name}")
+            print(f"  .text优化: {opt.text_section_reduction_percent:.2f}%")
             print(f"  体积优化: {opt.size_reduction_percent:.2f}%")
             print(f"  性能变化: {opt.execution_time_change_percent:+.2f}%")
             print(f"  约束满足: {'是' if opt.passed_constraints else '否'}")
@@ -812,6 +813,7 @@ def main():
             result = optimizer.optimize(args.source, pipeline)
 
             print(f"\n优化完成!")
+            print(f".text减小: {result.optimized_result.text_section_reduction_percent:.2f}%")
             print(f"体积减小: {result.optimized_result.size_reduction_percent:.2f}%")
             print(f"性能变化: {result.optimized_result.execution_time_change_percent:+.2f}%")
 

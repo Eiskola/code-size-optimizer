@@ -1,0 +1,10 @@
+digraph "CFG for 'unused_manager_func' function" {
+	label="CFG for 'unused_manager_func' function";
+
+	Node0x5b89fa199b10 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{entry|{<s0>T|<s1>F}}"];
+	Node0x5b89fa199b10:s0 -> Node0x5b89fa19a470;
+	Node0x5b89fa199b10:s1 -> Node0x5b89fa19a040;
+	Node0x5b89fa19a040 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#f59c7d70",label="{if.end.i}"];
+	Node0x5b89fa19a040 -> Node0x5b89fa19a470;
+	Node0x5b89fa19a470 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{add_item.exit}"];
+}

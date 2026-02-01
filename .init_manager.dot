@@ -1,0 +1,5 @@
+digraph "CFG for 'init_manager' function" {
+	label="CFG for 'init_manager' function";
+
+	Node0x5b89fa17e880 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{entry}"];
+}

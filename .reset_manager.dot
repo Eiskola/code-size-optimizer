@@ -1,0 +1,13 @@
+digraph "CFG for 'reset_manager' function" {
+	label="CFG for 'reset_manager' function";
+
+	Node0x5b89fa198960 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#cedaeb70",label="{entry|{<s0>T|<s1>F}}"];
+	Node0x5b89fa198960:s0 -> Node0x5b89fa199150;
+	Node0x5b89fa198960:s1 -> Node0x5b89fa199620;
+	Node0x5b89fa199150 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#b9d0f970",label="{for.body.preheader}"];
+	Node0x5b89fa199150 -> Node0x5b89fa199670;
+	Node0x5b89fa199620 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#cedaeb70",label="{for.cond.cleanup}"];
+	Node0x5b89fa199670 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{for.body|{<s0>T|<s1>F}}"];
+	Node0x5b89fa199670:s0 -> Node0x5b89fa199620;
+	Node0x5b89fa199670:s1 -> Node0x5b89fa199670;
+}

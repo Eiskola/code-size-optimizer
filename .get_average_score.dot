@@ -1,0 +1,18 @@
+digraph "CFG for 'get_average_score' function" {
+	label="CFG for 'get_average_score' function";
+
+	Node0x5b89fa1975d0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#e8d6cc70",label="{entry|{<s0>T|<s1>F}}"];
+	Node0x5b89fa1975d0:s0 -> Node0x5b89fa198300;
+	Node0x5b89fa1975d0:s1 -> Node0x5b89fa197d00;
+	Node0x5b89fa197d00 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#cedaeb70",label="{for.cond.preheader|{<s0>T|<s1>F}}"];
+	Node0x5b89fa197d00:s0 -> Node0x5b89fa198210;
+	Node0x5b89fa197d00:s1 -> Node0x5b89fa198260;
+	Node0x5b89fa198210 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#b9d0f970",label="{for.body.preheader}"];
+	Node0x5b89fa198210 -> Node0x5b89fa1982b0;
+	Node0x5b89fa198260 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#cedaeb70",label="{for.cond.cleanup}"];
+	Node0x5b89fa198260 -> Node0x5b89fa198300;
+	Node0x5b89fa1982b0 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{for.body|{<s0>T|<s1>F}}"];
+	Node0x5b89fa1982b0:s0 -> Node0x5b89fa198260;
+	Node0x5b89fa1982b0:s1 -> Node0x5b89fa1982b0;
+	Node0x5b89fa198300 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#e8d6cc70",label="{return}"];
+}

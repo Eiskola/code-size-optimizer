@@ -1,0 +1,13 @@
+digraph "CFG for 'find_high_priority_items' function" {
+	label="CFG for 'find_high_priority_items' function";
+
+	Node0x5b89fa191bc0 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#cedaeb70",label="{entry|{<s0>T|<s1>F}}"];
+	Node0x5b89fa191bc0:s0 -> Node0x5b89fa194e40;
+	Node0x5b89fa191bc0:s1 -> Node0x5b89fa196040;
+	Node0x5b89fa194e40 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#b9d0f970",label="{for.body.preheader}"];
+	Node0x5b89fa194e40 -> Node0x5b89fa192ea0;
+	Node0x5b89fa196040 [shape=record,color="#3d50c3ff", style=filled, fillcolor="#cedaeb70",label="{for.cond.cleanup}"];
+	Node0x5b89fa192ea0 [shape=record,color="#b70d28ff", style=filled, fillcolor="#b70d2870",label="{for.body|{<s0>T|<s1>F}}"];
+	Node0x5b89fa192ea0:s0 -> Node0x5b89fa196040;
+	Node0x5b89fa192ea0:s1 -> Node0x5b89fa192ea0;
+}

@@ -406,7 +406,7 @@ int main(int argc, char* argv[]) {
     with open(os.path.join(project_dir, "Makefile"), 'w') as f:
         f.write('''# Makefile for Demo Project
 
-CC = gcc
+CC = clang
 CFLAGS = -Wall -Wextra -O2
 TARGET = demo_app
 OBJS = src/constants.o src/utils.o src/processor.o src/manager.o src/calculator.o src/main.o
@@ -416,7 +416,7 @@ OBJS = src/constants.o src/utils.o src/processor.o src/manager.o src/calculator.
 all: $(TARGET)
 
 $(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) -o $@ $^
+	$(CC) $(CFLAGS) -o $@ $^ -lm
 
 src/%.o: src/%.c
 	@mkdir -p src
@@ -434,7 +434,7 @@ clean:
 
 def run_optimization_demo():
     """运行优化演示"""
-    print("\\n" + "=" * 70)
+    print("\n" + "=" * 70)
     print("差异化分类 + 类别遗传算法搜索 完整示例")
     print("=" * 70)
     
@@ -458,15 +458,19 @@ def run_optimization_demo():
     )
     
     # 打印结果
-    print("\\n" + "=" * 70)
+    print("\n" + "=" * 70)
     print("优化结果汇总")
     print("=" * 70)
     print(f"项目名称: {result.project_name}")
     print(f"源文件数量: {sum(result.category_summary.values())}")
-    print(f"基准大小: {result.original_size} bytes")
-    print(f"优化大小: {result.optimized_size} bytes")
-    print(f"体积减小: {result.reduction_bytes} bytes ({result.reduction_percent:.2f}%)")
+    print(f"基准 .text: {result.original_text_size} bytes")
+    print(f"优化 .text: {result.optimized_text_size} bytes")
+    print(f".text减小: {result.text_reduction_bytes} bytes ({result.text_reduction_percent:.2f}%)")
+    print(f"总大小: {result.optimized_size} bytes (基准: {result.original_size} bytes)")
     print(f"构建时间: {result.build_time:.2f}s")
+    print(f"\n基准版本配置:")
+    print(f"  优化级别: -Oz (LLVM预设优化，包含完整的前端、中端和后端Pass流水线)")
+    print(f"  LTO: 禁用")
     
     print("\\n分类汇总:")
     for category, count in sorted(result.category_summary.items()):

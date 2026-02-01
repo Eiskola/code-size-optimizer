@@ -25,6 +25,9 @@ from dataclasses import dataclass
 from dataclasses import dataclass
 from pathlib import Path
 
+# 导入Pass发现模块
+from .pass_discovery import PassDiscovery
+
 logger = logging.getLogger(__name__)
 
 
@@ -110,6 +113,9 @@ class CompilationDatabaseManager:
         
         self.db_path = os.path.join(project_root, "compile_commands.json")
         self.database: Optional[CompilationDatabase] = None
+        
+        # Pass发现器
+        self.pass_discovery = PassDiscovery()
     
     def generate_with_bear(self, build_command: str = "make") -> bool:
         """
@@ -122,12 +128,19 @@ class CompilationDatabaseManager:
             是否成功生成
         """
         logger.info(f"使用 bear 生成编译数据库...")
+        logger.info(f"项目根目录: {self.project_root}")
         logger.info(f"构建命令: {build_command}")
+        logger.info(f"预期编译数据库路径: {self.db_path}")
         
         # 检查 bear 是否安装
-        if not subprocess.run(["which", "bear"], capture_output=True).returncode == 0:
+        bear_check = subprocess.run(["which", "bear"], capture_output=True, text=True)
+        if bear_check.returncode != 0:
             logger.error("bear 未安装，请先安装: sudo apt install bear")
+            logger.error(f"which bear 输出: {bear_check.stderr}")
             return False
+        
+        bear_path = bear_check.stdout.strip()
+        logger.info(f"找到 bear 路径: {bear_path}")
         
         # 检查是否需要先 clean
         if not os.path.exists(os.path.join(self.project_root, "compile_commands.json")):
@@ -135,8 +148,11 @@ class CompilationDatabaseManager:
         
         try:
             # 执行构建命令，bear 会拦截并生成 compile_commands.json
+            bear_command = f"bear -- {build_command}"
+            logger.info(f"执行完整命令: {bear_command}")
+            
             result = subprocess.run(
-                build_command,
+                bear_command,
                 shell=True,
                 cwd=self.project_root,
                 capture_output=True,
@@ -144,25 +160,38 @@ class CompilationDatabaseManager:
                 timeout=600  # 10分钟超时
             )
             
-            if result.returncode != 0:
-                logger.warning(f"构建命令执行失败: {result.stderr}")
-                # 仍然检查是否生成了数据库
-                if not os.path.exists(self.db_path):
-                    return False
+            logger.info(f"命令返回码: {result.returncode}")
+            logger.info(f"命令标准输出: {result.stdout}")
+            if result.stderr:
+                logger.warning(f"命令标准错误: {result.stderr}")
             
-            # 检查是否生成成功
+            # 检查是否生成了数据库
+            logger.info(f"检查编译数据库是否生成: {self.db_path}")
             if os.path.exists(self.db_path):
-                logger.info(f"编译数据库已生成: {self.db_path}")
+                logger.info(f"编译数据库已生成，大小: {os.path.getsize(self.db_path)} bytes")
                 return self.load()
-            
-            logger.error("未生成编译数据库")
-            return False
+            else:
+                logger.error(f"编译数据库未生成，路径不存在")
+                
+                # 检查项目目录内容
+                project_files = os.listdir(self.project_root)
+                logger.info(f"项目目录内容: {project_files}")
+                
+                # 检查src目录
+                src_dir = os.path.join(self.project_root, "src")
+                if os.path.exists(src_dir):
+                    src_files = os.listdir(src_dir)
+                    logger.info(f"src目录内容: {src_files}")
+                
+                return False
             
         except subprocess.TimeoutExpired:
             logger.error("构建超时")
             return False
         except Exception as e:
             logger.error(f"生成编译数据库失败: {e}")
+            import traceback
+            logger.error(f"异常堆栈: {traceback.format_exc()}")
             return False
     
     def load(self) -> bool:
@@ -177,7 +206,20 @@ class CompilationDatabaseManager:
             
             # 解析命令
             commands = []
-            for item in data:
+            
+            # 处理标准 compile_commands.json 格式（直接是命令列表）
+            if isinstance(data, list):
+                command_list = data
+                version = 0  # 默认版本
+            # 处理旧格式（带有 version 和 commands 字段的字典）
+            elif isinstance(data, dict):
+                command_list = data.get("commands", [])
+                version = data.get("version", 0)
+            else:
+                logger.error(f"编译数据库格式错误: {type(data)}")
+                return False
+            
+            for item in command_list:
                 # 优先使用 arguments 字段
                 if "arguments" in item:
                     arguments = item["arguments"]
@@ -197,7 +239,7 @@ class CompilationDatabaseManager:
                 commands.append(cmd)
             
             self.database = CompilationDatabase(
-                version=data.get("version", 0),
+                version=version,
                 commands=commands
             )
             
@@ -206,6 +248,9 @@ class CompilationDatabaseManager:
             
         except Exception as e:
             logger.error(f"加载编译数据库失败: {e}")
+            logger.error(f"异常类型: {type(e).__name__}")
+            import traceback
+            logger.error(f"异常堆栈: {traceback.format_exc()}")
             return False
     
     def _parse_command_string(self, command: str) -> List[str]:
